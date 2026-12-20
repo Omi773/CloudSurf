@@ -4,7 +4,7 @@ import WebKit
 struct BrowserScreen: View {
     @EnvironmentObject private var browser: BrowserStore
     @State private var addressInput = ""
-    @State private var navigationURL: URL?
+    @State private var requestedURL: URL?
     @FocusState private var addressFocused: Bool
 
     var body: some View {
@@ -14,9 +14,10 @@ struct BrowserScreen: View {
                 if browser.isLoading {
                     ProgressView(value: browser.progress).tint(.primary).padding(.horizontal, 12)
                 }
-                BrowserWebView(initialURL: navigationURL ?? URL(string: browser.address))
+                BrowserWebView(requestedURL: $requestedURL, fallbackURL: URL(string: browser.address))
                     .environmentObject(browser)
                     .ignoresSafeArea(edges: .bottom)
+                bottomBar
             }
             .background(Color(uiColor: .systemBackground))
             .toolbar(.hidden, for: .navigationBar)
@@ -24,7 +25,10 @@ struct BrowserScreen: View {
             .sheet(isPresented: $browser.showBookmarks) { RecordsListView(title: "Bookmarks", records: browser.bookmarks) }
             .sheet(isPresented: $browser.showHistory) { RecordsListView(title: "History", records: browser.history) }
             .sheet(isPresented: $browser.showDownloads) { DownloadsView().environmentObject(browser) }
-            .onAppear { addressInput = browser.address }
+            .onAppear {
+                addressInput = browser.address
+                requestedURL = URL(string: browser.address)
+            }
         }
     }
 
@@ -38,12 +42,11 @@ struct BrowserScreen: View {
                 .focused($addressFocused)
                 .submitLabel(.go)
                 .onSubmit { loadAddress() }
-            if browser.isLoading {
-                Button { } label: { Image(systemName: "xmark") }
-            } else {
-                Button { navigationURL = browser.currentURL; addressInput = browser.address } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
+            Button {
+                if browser.isLoading { browser.webView?.stopLoading() }
+                else { browser.webView?.reload() }
+            } label: {
+                Image(systemName: browser.isLoading ? "xmark" : "arrow.clockwise")
             }
         }
         .padding(.horizontal, 14)
@@ -55,9 +58,13 @@ struct BrowserScreen: View {
 
     private var bottomBar: some View {
         HStack {
-            Button { } label: { Image(systemName: "chevron.left") }.disabled(!browser.canGoBack)
+            Button { browser.webView?.goBack() } label: {
+                Image(systemName: "chevron.left")
+            }.disabled(!browser.canGoBack)
             Spacer()
-            Button { browser.showBookmarks = true } label: { Image(systemName: "book") }
+            Button { browser.webView?.goForward() } label: {
+                Image(systemName: "chevron.right")
+            }.disabled(!browser.canGoForward)
             Spacer()
             Button { browser.toggleBookmark() } label: {
                 Image(systemName: browser.isBookmarked(browser.currentURL) ? "bookmark.fill" : "bookmark")
@@ -70,6 +77,7 @@ struct BrowserScreen: View {
                 Button("Bookmarks", systemImage: "book") { browser.showBookmarks = true }
                 Button("Downloads", systemImage: "arrow.down.circle") { browser.showDownloads = true }
                 Button("Settings", systemImage: "gearshape") { browser.showSettings = true }
+                Button("Reload", systemImage: "arrow.clockwise") { browser.webView?.reload() }
             } label: { Image(systemName: "ellipsis") }
         }
         .font(.system(size: 18, weight: .medium))
@@ -82,7 +90,7 @@ struct BrowserScreen: View {
 
     private func loadAddress() {
         guard let url = browser.navigate(to: addressInput) else { return }
-        navigationURL = url
+        requestedURL = url
         addressFocused = false
     }
 }
