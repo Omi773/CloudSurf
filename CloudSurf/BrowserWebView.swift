@@ -260,10 +260,17 @@ struct BrowserWebView: UIViewRepresentable {
             if browser.downloadDestination == "On My iPhone" {
                 directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             } else {
-                directory = FileManager.default.temporaryDirectory.appendingPathComponent("CloudSurfDownloads", isDirectory: true)
+                directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("CloudSurfPendingUploads", isDirectory: true)
             }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                if browser.downloadDestination != "On My iPhone" {
+                    var values = URLResourceValues()
+                    values.isExcludedFromBackup = true
+                    var pendingDirectory = directory
+                    try? pendingDirectory.setResourceValues(values)
+                }
                 var destination = directory.appendingPathComponent(fileName)
                 var suffix = 2
                 while FileManager.default.fileExists(atPath: destination.path) {
