@@ -3,6 +3,8 @@ import SwiftUI
 struct BrowserSettingsView: View {
     @EnvironmentObject private var browser: BrowserStore
     @StateObject private var drive = GoogleDriveService.shared
+    @StateObject private var adGuard = AdGuardFilterService.shared
+    @State private var adGuardURLText = AdGuardFilterService.shared.subscriptionURL
     @State private var driveError: String?
     @State private var showingFolderPicker = false
 
@@ -26,6 +28,28 @@ struct BrowserSettingsView: View {
                     permissionPicker("Camera", selection: $browser.cameraPermission)
                     permissionPicker("Location", selection: $browser.locationPermission)
                     Text("Camera and microphone settings above are default choices. Site-specific overrides are available below. Location is an informational preference on this iOS deployment; WebKit does not expose the required public per-origin geolocation delegate here.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("AdGuard filter subscriptions") {
+                    TextField("HTTPS filter-list URL", text: $adGuardURLText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    Button("Add / Update Filter List") {
+                        Task { await adGuard.updateSubscription(adGuardURLText) }
+                    }
+                    .disabled(adGuardURLText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if !adGuard.subscriptionURL.isEmpty {
+                        Button("Refresh Filter List") {
+                            Task { await adGuard.refresh() }
+                        }
+                        Button("Remove Custom Filter List", role: .destructive) {
+                            adGuardURLText = ""
+                            Task { await adGuard.updateSubscription("") }
+                        }
+                    }
+                    Text(adGuard.status).font(.caption).foregroundStyle(.secondary)
+                    Text("Imports the basic AdGuard host-blocking rule subset supported by WebKit. Cosmetic rules, exception rules, scriptlets and the complete AdGuard syntax are not supported.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let host = browser.currentURL?.host {
@@ -99,6 +123,11 @@ struct BrowserSettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .task {
+                if !adGuard.subscriptionURL.isEmpty && adGuard.ruleList == nil {
+                    await adGuard.refresh()
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { browser.showSettings = false }
