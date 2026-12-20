@@ -18,7 +18,7 @@ jobs:
   build:
     name: Build CloudSurf for iOS (device + simulator)
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -40,45 +40,69 @@ jobs:
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -project CloudSurf.xcodeproj -scheme CloudSurf
 
-      - name: Build unsigned iOS device target
+      - name: Validate Google OAuth secrets
+        if: github.event_name != 'pull_request'
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_REVERSED_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_REVERSED_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GOOGLE_OAUTH_CLIENT_ID" || -z "$GOOGLE_OAUTH_REVERSED_CLIENT_ID" ]]; then
+            echo "::error::Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_REVERSED_CLIENT_ID in repository Actions secrets."
+            exit 1
+          fi
+          if [[ "$GOOGLE_OAUTH_CLIENT_ID" != *.apps.googleusercontent.com ]]; then
+            echo "::error::GOOGLE_OAUTH_CLIENT_ID must be the full Google iOS OAuth client ID."
+            exit 1
+          fi
+          EXPECTED_SCHEME="com.googleusercontent.apps.${GOOGLE_OAUTH_CLIENT_ID%.apps.googleusercontent.com}"
+          if [[ "$GOOGLE_OAUTH_REVERSED_CLIENT_ID" != "$EXPECTED_SCHEME" ]]; then
+            echo "::error::GOOGLE_OAUTH_REVERSED_CLIENT_ID does not match the configured client ID."
+            exit 1
+          fi
+          echo "Google OAuth secrets are present and internally consistent."
+
+      - name: Build unsigned iOS device app
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_REVERSED_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_REVERSED_CLIENT_ID }}
         run: |
           BUILD_SETTINGS=()
-          if [[ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]]; then
-            BUILD_SETTINGS+=("GOOGLE_OAUTH_CLIENT_ID=$GOOGLE_OAUTH_CLIENT_ID")
-          fi
-          if [[ -n "${GOOGLE_OAUTH_REVERSED_CLIENT_ID:-}" ]]; then
-            BUILD_SETTINGS+=("GOOGLE_OAUTH_REVERSED_CLIENT_ID=$GOOGLE_OAUTH_REVERSED_CLIENT_ID")
-          fi
-          xcodebuild \
-            -project CloudSurf.xcodeproj \
-            -scheme CloudSurf \
-            -destination 'generic/platform=iOS' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            "${BUILD_SETTINGS[@]}" \
-            build
+          if [[ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]]; then BUILD_SETTINGS+=("GOOGLE_OAUTH_CLIENT_ID=$GOOGLE_OAUTH_CLIENT_ID"); fi
+          if [[ -n "${GOOGLE_OAUTH_REVERSED_CLIENT_ID:-}" ]]; then BUILD_SETTINGS+=("GOOGLE_OAUTH_REVERSED_CLIENT_ID=$GOOGLE_OAUTH_REVERSED_CLIENT_ID"); fi
+          xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
+            -destination 'generic/platform=iOS' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/CloudSurfDevice" \
+            CODE_SIGNING_ALLOWED=NO "${BUILD_SETTINGS[@]}" build
 
-      - name: Build unsigned simulator app
+      - name: Build unsigned iOS Simulator app
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_REVERSED_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_REVERSED_CLIENT_ID }}
         run: |
           BUILD_SETTINGS=()
-          if [[ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]]; then
-            BUILD_SETTINGS+=("GOOGLE_OAUTH_CLIENT_ID=$GOOGLE_OAUTH_CLIENT_ID")
-          fi
-          if [[ -n "${GOOGLE_OAUTH_REVERSED_CLIENT_ID:-}" ]]; then
-            BUILD_SETTINGS+=("GOOGLE_OAUTH_REVERSED_CLIENT_ID=$GOOGLE_OAUTH_REVERSED_CLIENT_ID")
-          fi
-          xcodebuild \
-            -project CloudSurf.xcodeproj \
-            -scheme CloudSurf \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            "${BUILD_SETTINGS[@]}" \
-            build
+          if [[ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ]]; then BUILD_SETTINGS+=("GOOGLE_OAUTH_CLIENT_ID=$GOOGLE_OAUTH_CLIENT_ID"); fi
+          if [[ -n "${GOOGLE_OAUTH_REVERSED_CLIENT_ID:-}" ]]; then BUILD_SETTINGS+=("GOOGLE_OAUTH_REVERSED_CLIENT_ID=$GOOGLE_OAUTH_REVERSED_CLIENT_ID"); fi
+          xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
+            -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/CloudSurfSimulator" \
+            CODE_SIGNING_ALLOWED=NO "${BUILD_SETTINGS[@]}" build
 
+      - name: Package unsigned app bundles
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/CloudSurfArtifacts"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/CloudSurfDevice/Build/Products/Debug-iphoneos/CloudSurf.app" \
+            "$RUNNER_TEMP/CloudSurfArtifacts/CloudSurf-device-unsigned.zip"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/CloudSurfSimulator/Build/Products/Debug-iphonesimulator/CloudSurf.app" \
+            "$RUNNER_TEMP/CloudSurfArtifacts/CloudSurf-simulator-unsigned.zip"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CloudSurf-unsigned-builds
+          path: ${{ runner.temp }}/CloudSurfArtifacts/*.zip
+          if-no-files-found: error
+          retention-days: 14
