@@ -28,7 +28,7 @@ struct BrowserUserScript: Codable, Identifiable, Equatable {
     func matches(host: String?) -> Bool {
         guard let host = host?.lowercased(), !host.isEmpty else { return false }
         let allowedDomains = domains.split(separator: ",").map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            String($0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         }.filter { !$0.isEmpty }
         return allowedDomains.contains { domain in
             let normalized = domain.hasPrefix("*.") ? String(domain.dropFirst(2)) : domain
