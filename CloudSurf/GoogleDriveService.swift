@@ -4,6 +4,7 @@ import AuthenticationServices
 import CryptoKit
 import Security
 import UIKit
+import UniformTypeIdentifiers
 
 struct DriveFolder: Codable, Identifiable, Hashable {
     let id: String
@@ -234,16 +235,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
     }
 
     private static func mimeType(for url: URL) -> String {
-        switch url.pathExtension.lowercased() {
-        case "pdf": "application/pdf"
-        case "jpg", "jpeg": "image/jpeg"
-        case "png": "image/png"
-        case "mp4": "video/mp4"
-        case "zip": "application/zip"
-        case "txt": "text/plain"
-        case "json": "application/json"
-        default: "application/octet-stream"
-        }
+        UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
     }
 
     private struct FolderListResponse: Decodable {
