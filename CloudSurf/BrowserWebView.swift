@@ -181,7 +181,7 @@ struct BrowserWebView: UIViewRepresentable {
             let key = ObjectIdentifier(download)
             if let id = downloadIDs.removeValue(forKey: key) {
                 downloadLocations.removeValue(forKey: key)
-                browser.updateDownload(id, status: "Failed: \\(error.localizedDescription)")
+                browser.updateDownload(id, status: "Failed: \(error.localizedDescription)")
             }
         }
     }
