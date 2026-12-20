@@ -2,6 +2,10 @@ import SwiftUI
 
 struct BrowserSettingsView: View {
     @EnvironmentObject private var browser: BrowserStore
+    @StateObject private var drive = GoogleDriveService.shared
+    @State private var driveError: String?
+    @State private var showingFolderPicker = false
+
     var body: some View {
         NavigationStack {
             Form {
@@ -20,18 +24,45 @@ struct BrowserSettingsView: View {
                     permissionPicker("Camera", selection: $browser.cameraPermission)
                     permissionPicker("Location", selection: $browser.locationPermission)
                 }
+                Section("Google Drive") {
+                    HStack {
+                        Label(drive.isSignedIn ? "Google Drive connected" : "Google Drive not connected",
+                              systemImage: drive.isSignedIn ? "checkmark.icloud.fill" : "icloud")
+                        Spacer()
+                        if drive.isSignedIn {
+                            Button("Disconnect", role: .destructive) { drive.signOut() }
+                                .font(.caption)
+                        }
+                    }
+                    if !drive.isSignedIn {
+                        Button("Connect Google Drive") {
+                            Task {
+                                do { try await drive.signIn() }
+                                catch { driveError = error.localizedDescription }
+                            }
+                        }
+                    } else {
+                        Button {
+                            showingFolderPicker = true
+                        } label: {
+                            HStack {
+                                Text("Download folder")
+                                Spacer()
+                                Text(browser.selectedDriveFolderName).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Text("Drive access uses Google OAuth. Full folder browsing requires approval for the Drive scope in your Google Cloud project.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("Downloads") {
                     Picker("Save downloads to", selection: $browser.downloadDestination) {
                         Text("Google Drive").tag("Google Drive")
                         Text("On My iPhone").tag("On My iPhone")
                     }
-                    if browser.downloadDestination == "Google Drive" {
-                        HStack {
-                            Text("Drive folder")
-                            Spacer()
-                            Text(browser.selectedDriveFolderName).foregroundStyle(.secondary)
-                        }
-                        Button("Choose Google Drive folder") { }
+                    if browser.downloadDestination == "On My iPhone" {
+                        Text("Local downloads will be saved in CloudSurf's Documents folder, visible in Files.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Section("CloudSurf") {
@@ -45,6 +76,21 @@ struct BrowserSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { browser.showSettings = false }
                 }
+            }
+            .sheet(isPresented: $showingFolderPicker) {
+                DriveFolderPickerView(parentID: "root") { folder in
+                    browser.selectedDriveFolderID = folder.id
+                    browser.selectedDriveFolderName = folder.name
+                    showingFolderPicker = false
+                }
+            }
+            .alert("Google Drive", isPresented: Binding(
+                get: { driveError != nil },
+                set: { if !$0 { driveError = nil } }
+            )) {
+                Button("OK", role: .cancel) { driveError = nil }
+            } message: {
+                Text(driveError ?? "")
             }
         }
     }
