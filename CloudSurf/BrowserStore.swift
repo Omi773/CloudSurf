@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 enum BrowserAppearance: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -26,6 +27,7 @@ struct BrowserRecord: Codable, Identifiable, Equatable {
 
 @MainActor
 final class BrowserStore: ObservableObject {
+    weak var webView: WKWebView?
     @Published var address = "https://www.google.com"
     @Published var currentTitle = "New Tab"
     @Published var currentURL: URL?
