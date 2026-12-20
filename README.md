@@ -19,6 +19,24 @@
 | Build distribution | GitHub Actions — unsigned IPA |
 | License | [LICENSE](LICENSE) |
 
+## Install with your preferred sideloading app
+
+<p align="center">
+  <a href="https://altstore.io/" target="_blank" rel="noopener noreferrer"><img src="docs/sideloaders/altstore.svg" alt="Open AltStore" width="190" /></a>
+  &nbsp;
+  <a href="https://sidestore.io/" target="_blank" rel="noopener noreferrer"><img src="docs/sideloaders/sidestore.svg" alt="Open SideStore" width="190" /></a>
+  &nbsp;
+  <a href="https://feather.claration.dev/" target="_blank" rel="noopener noreferrer"><img src="docs/sideloaders/feather.svg" alt="Open Feather" width="190" /></a>
+</p>
+
+Select a logo to open the official website for **AltStore**, **SideStore**, or **Feather**. To add CloudSurf, copy this source URL into the app's source/repository manager:
+
+```text
+https://raw.githubusercontent.com/Omi773/CloudSurf/main/source.json
+```
+
+> CloudSurf builds are distributed as unsigned IPAs. Your sideloading app must sign the IPA with a compatible certificate before installation.
+
 ## Features
 
 - Web browsing with address and search navigation.
