@@ -117,11 +117,6 @@ struct BrowserWebView: UIViewRepresentable {
         }
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
-                      suggestedFilename: String) async -> URL? {
-            prepareDownloadDestination(download, suggestedFilename: suggestedFilename)
-        }
-
-        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                       suggestedFilename: String,
                       completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
             completionHandler(prepareDownloadDestination(download, suggestedFilename: suggestedFilename))
