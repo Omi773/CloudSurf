@@ -3,7 +3,8 @@ import WebKit
 
 struct BrowserWebView: UIViewRepresentable {
     @EnvironmentObject private var browser: BrowserStore
-    let initialURL: URL?
+    @Binding var requestedURL: URL?
+    let fallbackURL: URL?
 
     func makeCoordinator() -> Coordinator { Coordinator(browser: browser) }
 
@@ -16,27 +17,54 @@ struct BrowserWebView: UIViewRepresentable {
         view.uiDelegate = context.coordinator
         view.allowsBackForwardNavigationGestures = true
         context.coordinator.webView = view
-        if let initialURL { view.load(URLRequest(url: initialURL)) }
+        browser.webView = view
+        if let url = requestedURL ?? fallbackURL {
+            context.coordinator.lastRequestedURL = url
+            view.load(URLRequest(url: url))
+        }
         return view
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        if let url = initialURL, webView.url?.absoluteString != url.absoluteString,
-           browser.address == url.absoluteString {
-            if webView.url == nil { webView.load(URLRequest(url: url)) }
+        if let url = requestedURL, url != context.coordinator.lastRequestedURL {
+            context.coordinator.lastRequestedURL = url
+            webView.load(URLRequest(url: url))
         }
         webView.pageZoom = browser.pageZoom / 100
         webView.customUserAgent = browser.desktopMode
             ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
             : nil
-        context.coordinator.webView = webView
+        context.coordinator.updateWebsiteAppearance(webView)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let browser: BrowserStore
         weak var webView: WKWebView?
+        var lastRequestedURL: URL?
+        private var lastDarkMode: Bool?
 
         init(browser: BrowserStore) { self.browser = browser }
+
+        func updateWebsiteAppearance(_ webView: WKWebView) {
+            guard lastDarkMode != browser.forceWebsiteDarkMode else { return }
+            lastDarkMode = browser.forceWebsiteDarkMode
+            let enabled = browser.forceWebsiteDarkMode
+            let script = """
+            (() => {
+              const id = 'cloudsurf-forced-dark-mode';
+              let style = document.getElementById(id);
+              if (\(enabled ? "true" : "false")) {
+                if (!style) {
+                  style = document.createElement('style');
+                  style.id = id;
+                  style.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#111!important} img,video,iframe,canvas,picture,svg{filter:invert(1) hue-rotate(180deg)!important}';
+                  (document.head || document.documentElement).appendChild(style);
+                }
+              } else if (style) { style.remove(); }
+            })();
+            """
+            webView.evaluateJavaScript(script)
+        }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             Task { @MainActor in browser.isLoading = true; browser.progress = 0.1 }
@@ -56,6 +84,7 @@ struct BrowserWebView: UIViewRepresentable {
                 if let url = webView.url { browser.recordVisit(url: url, title: webView.title ?? "") }
                 browser.canGoBack = webView.canGoBack
                 browser.canGoForward = webView.canGoForward
+                updateWebsiteAppearance(webView)
             }
         }
 
