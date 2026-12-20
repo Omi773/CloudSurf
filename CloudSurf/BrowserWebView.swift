@@ -119,8 +119,13 @@ struct BrowserWebView: UIViewRepresentable {
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                       suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
             let safeName = URL(fileURLWithPath: suggestedFilename).lastPathComponent
-            let fileName = safeName.isEmpty ? "download-\\(UUID().uuidString)" : safeName
+            let fileName = safeName.isEmpty ? "download-\(UUID().uuidString)" : safeName
             let id = browser.addDownload(fileName: fileName)
+            if browser.downloadDestination != "On My iPhone" && !GoogleDriveService.shared.isSignedIn {
+                browser.updateDownload(id, status: "Connect Google Drive in Settings before downloading.")
+                completionHandler(nil)
+                return
+            }
             let directory: URL
             if browser.downloadDestination == "On My iPhone" {
                 directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -129,13 +134,21 @@ struct BrowserWebView: UIViewRepresentable {
             }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let destination = directory.appendingPathComponent(fileName)
+                var destination = directory.appendingPathComponent(fileName)
+                var suffix = 2
+                while FileManager.default.fileExists(atPath: destination.path) {
+                    let base = (fileName as NSString).deletingPathExtension
+                    let ext = (fileName as NSString).pathExtension
+                    let candidate = ext.isEmpty ? "\(base) (\(suffix))" : "\(base) (\(suffix)).\(ext)"
+                    destination = directory.appendingPathComponent(candidate)
+                    suffix += 1
+                }
                 let key = ObjectIdentifier(download)
                 downloadIDs[key] = id
                 downloadLocations[key] = destination
                 completionHandler(destination)
             } catch {
-                browser.updateDownload(id, status: "Failed: \\(error.localizedDescription)")
+                browser.updateDownload(id, status: "Failed: \(error.localizedDescription)")
                 completionHandler(nil)
             }
         }
@@ -159,7 +172,7 @@ struct BrowserWebView: UIViewRepresentable {
                     try? FileManager.default.removeItem(at: fileURL)
                     browser.updateDownload(id, status: "Uploaded to Google Drive")
                 } catch {
-                    browser.updateDownload(id, status: "Upload failed: \\(error.localizedDescription)")
+                    browser.updateDownload(id, status: "Upload failed: \(error.localizedDescription)")
                 }
             }
         }
