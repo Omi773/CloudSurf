@@ -29,7 +29,7 @@ Google may require OAuth consent-screen testing or verification for the requeste
 
 ## Build
 
-The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile both an **unsigned iOS device target** and an **unsigned iOS Simulator build**. The device-target compile checks the iPhone SDK but does not produce an installable IPA:
+The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS device app** and an **unsigned iOS Simulator build**. Each successful run publishes a `CloudSurf-iOS-builds` artifact containing `CloudSurf-unsigned.ipa` and the simulator app ZIP. Download it from the run's **Artifacts** section. The IPA is unsigned and must be signed with a personal/team Apple certificate through a sideloading tool before it can be installed on an iPhone. The simulator ZIP is only for simulator use:
 
 ```sh
 brew install xcodegen
@@ -39,7 +39,7 @@ xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-A simulator build is not an installable iPhone IPA. Installing on a physical iPhone requires an appropriate Apple signing identity and provisioning profile. Do not commit certificates, private keys or provisioning profiles; use encrypted GitHub Actions secrets for any future signed-device workflow.
+Installing on a physical iPhone requires signing with an appropriate Apple signing identity and provisioning profile. Do not commit certificates, private keys or provisioning profiles; use encrypted GitHub Actions secrets for a future fully signed distribution workflow.
 
 ## Current limitations
 
