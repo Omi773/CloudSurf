@@ -37,11 +37,13 @@ struct BrowserWebView: UIViewRepresentable {
         context.coordinator.updateWebsiteAppearance(webView)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         let browser: BrowserStore
         weak var webView: WKWebView?
         var lastRequestedURL: URL?
         private var lastDarkMode: Bool?
+        private var downloadIDs: [ObjectIdentifier: UUID] = [:]
+        private var downloadLocations: [ObjectIdentifier: URL] = [:]
 
         init(browser: BrowserStore) { self.browser = browser }
 
@@ -104,6 +106,70 @@ struct BrowserWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
+        }
+
+        func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                      suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+            let safeName = URL(fileURLWithPath: suggestedFilename).lastPathComponent
+            let fileName = safeName.isEmpty ? "download-\\(UUID().uuidString)" : safeName
+            let id = browser.addDownload(fileName: fileName)
+            let directory: URL
+            if browser.downloadDestination == "On My iPhone" {
+                directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            } else {
+                directory = FileManager.default.temporaryDirectory.appendingPathComponent("CloudSurfDownloads", isDirectory: true)
+            }
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let destination = directory.appendingPathComponent(fileName)
+                let key = ObjectIdentifier(download)
+                downloadIDs[key] = id
+                downloadLocations[key] = destination
+                completionHandler(destination)
+            } catch {
+                browser.updateDownload(id, status: "Failed: \\(error.localizedDescription)")
+                completionHandler(nil)
+            }
+        }
+
+        func downloadDidFinish(_ download: WKDownload) {
+            let key = ObjectIdentifier(download)
+            guard let id = downloadIDs.removeValue(forKey: key),
+                  let fileURL = downloadLocations.removeValue(forKey: key) else { return }
+            if browser.downloadDestination == "On My iPhone" {
+                browser.updateDownload(id, status: "Saved on iPhone")
+                return
+            }
+            browser.updateDownload(id, status: "Uploading to Google Drive…")
+            Task { @MainActor in
+                do {
+                    try await GoogleDriveService.shared.upload(
+                        fileURL: fileURL,
+                        fileName: fileURL.lastPathComponent,
+                        parentID: browser.selectedDriveFolderID
+                    )
+                    try? FileManager.default.removeItem(at: fileURL)
+                    browser.updateDownload(id, status: "Uploaded to Google Drive")
+                } catch {
+                    browser.updateDownload(id, status: "Upload failed: \\(error.localizedDescription)")
+                }
+            }
+        }
+
+        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            let key = ObjectIdentifier(download)
+            if let id = downloadIDs.removeValue(forKey: key) {
+                downloadLocations.removeValue(forKey: key)
+                browser.updateDownload(id, status: "Failed: \\(error.localizedDescription)")
+            }
         }
     }
 }
