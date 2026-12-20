@@ -1,4 +1,4 @@
-name: Publish Sideloading Builds
+name: source.json
 
 on:
   workflow_run:
