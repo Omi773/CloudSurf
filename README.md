@@ -44,7 +44,7 @@ A simulator build is not an installable iPhone IPA. Installing on a physical iPh
 
 - The built-in content blocker is a small starter ruleset, **not the full AdGuard filter ecosystem** or a subscription-list parser.
 - Safari app extensions cannot be installed directly inside a third-party `WKWebView`. CloudSurf would need its own compatible in-app extension system instead.
-- iOS/WebKit controls geolocation permission prompts; the current location preference is not yet a per-site geolocation enforcement layer.
+- iOS/WebKit controls geolocation permission prompts; the current location preference is saved but is not yet a per-site geolocation enforcement layer.
 - Multi-tab browsing and a complete extension manager are not implemented yet.
 - Google Drive upload requires a working OAuth configuration and network access. Drive downloads use a temporary app-managed file while the upload runs; successful uploads are removed from that temporary location.
 
