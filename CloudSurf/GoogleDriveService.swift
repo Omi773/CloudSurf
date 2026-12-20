@@ -169,7 +169,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
         var uploadRequest = URLRequest(url: uploadURL)
         uploadRequest.httpMethod = "PUT"
         uploadRequest.setValue(mime, forHTTPHeaderField: "Content-Type")
-        uploadRequest.setValue("bytes */\(size)", forHTTPHeaderField: "Content-Range")
+        uploadRequest.setValue(size > 0 ? "bytes 0-\(size - 1)/\(size)" : "bytes */0", forHTTPHeaderField: "Content-Range")
         let (_, uploadResponse) = try await URLSession.shared.upload(for: uploadRequest, fromFile: fileURL)
         try Self.validate(uploadResponse)
     }
