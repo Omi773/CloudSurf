@@ -4,7 +4,7 @@ struct DriveFolderPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var drive = GoogleDriveService.shared
     let parentID: String
-    let parentName: String = "My Drive"
+    let parentName: String
     let onSelect: (DriveFolder) -> Void
     @State private var folders: [DriveFolder] = []
     @State private var isLoading = true
