@@ -1,0 +1,108 @@
+name: Publish Sideloading Builds
+
+on:
+  workflow_run:
+    workflows: ["iOS Build"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: cloudsurf-sideloading-source
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the build commit
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CloudSurf-iOS-builds
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: downloaded
+
+      - name: Publish build IPA as a permanent GitHub Release asset
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          IPA="$(find downloaded -type f -name 'CloudSurf-unsigned.ipa' -print -quit)"
+          test -n "$IPA"
+          TAG="build-$RUN_NUMBER"
+          ASSET="CloudSurf-build-$RUN_NUMBER-unsigned.ipa"
+          cp "$IPA" "$RUNNER_TEMP/$ASSET"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/$ASSET" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/$ASSET" \
+              --title "CloudSurf build $RUN_NUMBER" \
+              --notes "Successful iOS Build run: $RUN_ID\nCommit: $BUILD_SHA\n\nUnsigned IPA. Install using a compatible sideloading app." \
+              --prerelease
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild source.json with latest build and previous five
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          jq '
+            [ .[]
+              | select(.prerelease == true)
+              | select(.tag_name | startswith("build-"))
+              | . as $release
+              | ($release.assets[]? | select(.name | endswith(".ipa"))) as $asset
+              | {
+                  version: "0.1.0",
+                  buildVersion: ($release.tag_name | sub("^build-"; "")),
+                  date: $release.published_at,
+                  marketingVersion: ("Build " + ($release.tag_name | sub("^build-"; ""))),
+                  localizedDescription: ("Successful GitHub Actions build " + ($release.tag_name | sub("^build-"; "")) + ". Unsigned IPA."),
+                  downloadURL: $asset.browser_download_url,
+                  size: $asset.size,
+                  minOSVersion: "17.0"
+                }
+            ]
+            | sort_by(.date)
+            | reverse
+            | .[:6]
+          ' "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/versions.json"
+
+          jq --slurpfile versions "$RUNNER_TEMP/versions.json" '
+            .apps[0].versions = $versions[0]
+          ' source.json > "$RUNNER_TEMP/source.json"
+          mv "$RUNNER_TEMP/source.json" source.json
+          jq empty source.json
+          test "$(jq '.apps[0].versions | length' source.json)" -ge 1
+
+      - name: Commit updated source
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          if git diff --cached --quiet; then
+            echo "source.json is already up to date."
+            exit 0
+          fi
+          git commit -m "Update SideStore source [skip ci]"
+          git push origin HEAD:main
