@@ -89,7 +89,7 @@ final class AdGuardFilterService: ObservableObject {
         var output: [[String: Any]] = []
 
         for rawLine in text.split(whereSeparator: \.isNewline) {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty,
                   !line.hasPrefix("!"),
                   !line.hasPrefix("#"),
