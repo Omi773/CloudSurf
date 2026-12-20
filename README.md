@@ -5,6 +5,7 @@ CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, 
 ## Implemented
 
 - Address and web search navigation with back, forward, reload and swipe navigation.
+- Multiple independent tabs with switching, closing and persisted tab state.
 - Persistent browsing history and bookmarks; saved entries can be reopened.
 - Persistent appearance, website dark-mode, page zoom and desktop-site preferences.
 - Google OAuth sign-in foundation, Keychain refresh-token storage, Drive folder browsing and resumable uploads.
@@ -45,7 +46,7 @@ A simulator build is not an installable iPhone IPA. Installing on a physical iPh
 - The built-in content blocker is a small starter ruleset, **not the full AdGuard filter ecosystem** or a subscription-list parser.
 - Safari app extensions cannot be installed directly inside a third-party `WKWebView`. CloudSurf would need its own compatible in-app extension system instead.
 - iOS/WebKit controls geolocation permission prompts; the current location preference is saved but is not yet a per-site geolocation enforcement layer.
-- Multi-tab browsing and a complete extension manager are not implemented yet.
+- A complete in-app extension manager is not implemented yet.
 - Google Drive upload requires a working OAuth configuration and network access. Drive downloads use a temporary app-managed file while the upload runs; successful uploads are removed from that temporary location.
 
 ## Requirements
