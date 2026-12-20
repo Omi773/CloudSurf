@@ -46,6 +46,7 @@ final class BrowserStore: ObservableObject {
     @Published var adBlockingEnabled = true
     @Published var downloadDestination = "Google Drive"
     @Published var selectedDriveFolderName = "My Drive"
+    @Published var selectedDriveFolderID = "root"
     @Published var microphonePermission: SitePermission = .ask
     @Published var cameraPermission: SitePermission = .ask
     @Published var locationPermission: SitePermission = .ask
