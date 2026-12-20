@@ -1,0 +1,124 @@
+name: IPA Release
+
+on:
+  workflow_run:
+    workflows: ["iOS Build"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: cloudSurf-ipa-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish latest successful iOS build
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect latest successful iOS build
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ios-build.yml/runs?branch=main&status=success&per_page=1")"
+          RUN_ID="$(jq -r '.workflow_runs[0].id // empty' <<< "$RUNS")"
+          BUILD_SHA="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "$RUNS")"
+          if [[ -z "$RUN_ID" || -z "$BUILD_SHA" ]]; then
+            echo "::error::No successful iOS Build run was found on main."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "build_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
+          echo "Latest successful iOS build: run $RUN_ID ($BUILD_SHA)"
+
+      - name: Download IPA from latest successful build
+        uses: actions/download-artifact@v4
+        with:
+          name: CloudSurf-iOS-builds
+          run-id: ${{ steps.latest.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release-artifacts
+
+      - name: Prepare version and release files
+        id: version
+        run: |
+          set -euo pipefail
+          IPA="$(find release-artifacts -type f -name 'CloudSurf-unsigned.ipa' -print -quit)"
+          if [[ -z "$IPA" ]]; then
+            echo "::error::CloudSurf-unsigned.ipa was not found in the successful build artifact."
+            find release-artifacts -maxdepth 3 -type f -print
+            exit 1
+          fi
+
+          git fetch --force --tags origin
+          LATEST_TAG="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+          if [[ -z "$LATEST_TAG" ]]; then
+            VERSION="0.1.0"
+          else
+            CURRENT="${LATEST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+            if [[ ! "$MAJOR" =~ ^[0-9]+$ || ! "$MINOR" =~ ^[0-9]+$ || ! "$PATCH" =~ ^[0-9]+$ ]]; then
+              echo "::error::Latest tag '$LATEST_TAG' is not a semantic x.y.z version."
+              exit 1
+            fi
+            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          fi
+
+          TAG="v$VERSION"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag $TAG already exists."
+            exit 1
+          fi
+
+          mkdir -p release-files
+          cp "$IPA" "release-files/CloudSurf-$VERSION-unsigned.ipa"
+          cp CHANGELOG.md "release-files/CloudSurf-$VERSION-CHANGELOG.md"
+          {
+            echo "# CloudSurf $VERSION"
+            echo
+            echo "- Bundle ID: com.omi773.CloudSurf"
+            echo "- Source build: ${{ steps.latest.outputs.build_sha }}"
+            echo "- Build run: ${{ steps.latest.outputs.run_id }}"
+            echo
+            cat CHANGELOG.md
+            echo
+            echo "> This IPA is unsigned. Sign it with SideStore or another compatible signing method before installing."
+          } > release-files/release-notes.md
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create and push version tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          BUILD_SHA: ${{ steps.latest.outputs.build_sha }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG" "$BUILD_SHA"
+          git push origin "$TAG"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            "release-files/CloudSurf-$VERSION-unsigned.ipa" \
+            "release-files/CloudSurf-$VERSION-CHANGELOG.md" \
+            --title "CloudSurf $VERSION" \
+            --notes-file release-files/release-notes.md
