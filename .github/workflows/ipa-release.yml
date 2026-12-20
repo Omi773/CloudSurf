@@ -104,7 +104,7 @@ jobs:
 
           mkdir -p release-files
           cp "$IPA" "release-files/CloudSurf-$VERSION-unsigned.ipa"
-          cp CHANGELOG.md "release-files/CloudSurf-$VERSION-CHANGELOG.md"
+          cp changelogs/CHANGELOG.md "release-files/CloudSurf-$VERSION-changelogs/CHANGELOG.md"
           {
             echo "# CloudSurf $VERSION"
             echo
@@ -112,7 +112,7 @@ jobs:
             echo "- Source build: ${{ steps.latest.outputs.build_sha }}"
             echo "- Build run: ${{ steps.latest.outputs.run_id }}"
             echo
-            cat CHANGELOG.md
+            cat changelogs/CHANGELOG.md
             echo
             echo "> This IPA is unsigned. Sign it with SideStore or another compatible signing method before installing."
           } > release-files/release-notes.md
@@ -138,6 +138,6 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" \
             "release-files/CloudSurf-$VERSION-unsigned.ipa" \
-            "release-files/CloudSurf-$VERSION-CHANGELOG.md" \
+            "release-files/CloudSurf-$VERSION-changelogs/CHANGELOG.md" \
             --title "CloudSurf $VERSION" \
             --notes-file release-files/release-notes.md
