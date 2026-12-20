@@ -28,7 +28,7 @@ Google may require OAuth consent-screen testing or verification for the requeste
 
 ## Build
 
-The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS Simulator build**:
+The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile both an **unsigned iOS device target** and an **unsigned iOS Simulator build**. The device-target compile checks the iPhone SDK but does not produce an installable IPA:
 
 ```sh
 brew install xcodegen
