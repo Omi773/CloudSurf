@@ -130,7 +130,7 @@ struct BrowserWebView: UIViewRepresentable {
                 controller.addUserScript(WKUserScript(
                     source: script.source,
                     injectionTime: .atDocumentEnd,
-                    forMainFrameOnly: false
+                    forMainFrameOnly: true
                 ))
             }
             userScriptSignature = signature
