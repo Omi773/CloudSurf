@@ -22,7 +22,8 @@ struct DriveFolderPickerView: View {
                     ContentUnavailableView("No folders", systemImage: "folder",
                                            description: Text("There are no folders in this location."))
                 } else {
-                    List(folders) { folder in
+                    List {
+                        ForEach(folders) { folder in
                         HStack {
                             Button {
                                 onSelect(folder)
@@ -40,6 +41,7 @@ struct DriveFolderPickerView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .fixedSize()
+                        }
                         }
                     }
                 }
