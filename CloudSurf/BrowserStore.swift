@@ -18,6 +18,13 @@ enum SitePermission: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct DownloadRecord: Identifiable, Equatable {
+    let id: UUID
+    var fileName: String
+    var status: String
+    var date: Date = Date()
+}
+
 struct BrowserRecord: Codable, Identifiable, Equatable {
     var id = UUID()
     var title: String
@@ -52,6 +59,7 @@ final class BrowserStore: ObservableObject {
     @Published var locationPermission: SitePermission = .ask
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
+    @Published var downloads: [DownloadRecord] = []
 
     private let defaults = UserDefaults.standard
 
@@ -97,6 +105,17 @@ final class BrowserStore: ObservableObject {
         if let data = try? JSONEncoder().encode(bookmarks) {
             defaults.set(data, forKey: "cloudsurf.bookmarks")
         }
+    }
+
+    func addDownload(fileName: String, status: String = "Preparing…") -> UUID {
+        let id = UUID()
+        downloads.insert(DownloadRecord(id: id, fileName: fileName, status: status), at: 0)
+        return id
+    }
+
+    func updateDownload(_ id: UUID, status: String) {
+        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
+        downloads[index].status = status
     }
 
     func isBookmarked(_ url: URL?) -> Bool {
