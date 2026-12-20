@@ -1,15 +1,12 @@
 # CloudSurf
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg" alt="CloudSurf app icon" width="128" />
+  <img src="CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg" alt="CloudSurf dark app icon" width="112" />
 </p>
 
-CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, with a cloud-first download workflow.
-
-## App icon
-
-CloudSurf uses the supplied hand-sketched compass artwork. iOS automatically displays the light icon in Light Appearance and the dark icon in Dark Appearance from the AppIcon asset's luminosity variants.
-
+<p align="center">
+  A native iOS browser built with SwiftUI and WebKit.
+</p>
 
 ## Details
 
@@ -17,77 +14,86 @@ CloudSurf uses the supplied hand-sketched compass artwork. iOS automatically dis
 |---|---|
 | Platform | iOS 17+ |
 | Framework | SwiftUI + WebKit |
-| Bundle ID | `com.omi773.CloudSurf` |
-| Current release | `0.1.0` (first release target) |
-| Distribution | GitHub Actions — unsigned IPA |
-| License | See [LICENSE](LICENSE) |
+| Bundle identifier | `com.omi773.CloudSurf` |
+| Release track | `0.1.x` |
+| Build distribution | GitHub Actions — unsigned IPA |
+| License | [LICENSE](LICENSE) |
 
-## Implemented
+## Features
 
-- Address and web search navigation with back, forward, reload and swipe navigation.
-- Multiple independent tabs with switching, closing and persisted tab state.
-- Persistent browsing history and bookmarks; saved entries can be reopened.
-- Persistent appearance, website dark-mode, page zoom and desktop-site preferences.
-- Google OAuth sign-in foundation, Keychain refresh-token storage, Drive folder browsing and resumable uploads.
-- Browser download interception with a choice of Google Drive or the app's Documents folder.
-- Download status reporting for preparation, upload, completion and failures.
-- Built-in starter blocking rules plus an optional AdGuard-compatible subscription importer for basic network host rules.
-- Camera and microphone permission mediation with global defaults and per-host Ask / Allow / Block overrides.
-- Domain-scoped JavaScript user scripts with enable/disable and delete controls.
+- Web browsing with address and search navigation.
+- Back, forward, reload and swipe navigation.
+- Multiple tabs with saved tab state.
+- Browsing history and bookmarks.
+- Light and dark appearance preferences.
+- Website dark mode, page zoom and desktop-site controls.
+- Google Drive sign-in foundation, folder browsing and uploads.
+- Download handling with Google Drive or local Documents storage.
+- Download progress and failure status.
+- Built-in content blocking and basic AdGuard-compatible host-rule imports.
+- Camera and microphone permission controls, including per-site overrides.
+- Domain-scoped JavaScript user scripts.
 
-## Google Drive setup
+## Google Drive configuration
 
-Google Drive sign-in will not work until an OAuth client is configured.
+Google Drive sign-in requires an OAuth client configured for this app.
 
-1. In Google Cloud Console, create a project and enable the Google Drive API.
-2. Configure the OAuth consent screen and create an **iOS OAuth client ID** for bundle identifier `com.omi773.CloudSurf`.
-3. Add these repository Actions secrets in **Settings → Secrets and variables → Actions**:
-   - `GOOGLE_OAUTH_CLIENT_ID`: the complete iOS client ID ending in `.apps.googleusercontent.com`.
-   - `GOOGLE_OAUTH_REVERSED_CLIENT_ID`: the reversed scheme supplied by Google, normally beginning with `com.googleusercontent.apps.`.
-4. Run the **iOS Build** workflow again. The workflow passes the secrets to Xcode as build settings; the secrets are not committed to the repository.
+1. Create a project in Google Cloud Console and enable the Google Drive API.
+2. Configure the OAuth consent screen.
+3. Create an iOS OAuth client for bundle identifier `com.omi773.CloudSurf`.
+4. Add these GitHub Actions repository secrets under **Settings → Secrets and variables → Actions**:
+   - `GOOGLE_OAUTH_CLIENT_ID`: the complete iOS OAuth client ID.
+   - `GOOGLE_OAUTH_REVERSED_CLIENT_ID`: Google's reversed client ID URL scheme.
+5. Run the **iOS Build** workflow.
 
-Google may require OAuth consent-screen testing or verification for the requested Drive scope. Use test users while the app is in testing.
+Google may require consent-screen testing or verification for the requested Drive scope. Add test users while the app is in testing.
 
 ## Releases
 
-Successful builds on `main` are automatically detected by the **IPA Release** workflow. It downloads the IPA from the latest successful **iOS Build**, creates a GitHub Release, and attaches both the unsigned IPA and a versioned copy of `changelogs/CHANGELOG.md`.
+A push to `main` starts the automated IPA release workflow. It waits for the matching successful iOS build, then creates a GitHub Release with the unsigned IPA and release notes.
 
-- First release: `v0.1.0`
-- Later releases increment the patch version automatically: `v0.1.1`, `v0.1.2`, and so on.
-- Bundle identifier: `com.omi773.CloudSurf`
-- The release IPA is unsigned and must be signed before installation.
+- Initial version: `v0.1.0`
+- Subsequent versions: patch increments (`v0.1.1`, `v0.1.2`, and so on).
+- Release notes source: [`changelogs/CHANGELOG.md`](changelogs/CHANGELOG.md)
 
-Update `changelogs/CHANGELOG.md` before a build when you want release notes included. The release workflow can also be started manually from **Actions → IPA Release**; it always selects the latest successful iOS build on `main`.
+Update the changelog before pushing changes intended for a release. Releases can also be started manually from **Actions → IPA Release**.
+
+**The generated IPA is unsigned.** It must be signed with a valid Apple signing identity and provisioning profile before installation on a physical iPhone.
 
 ## Build
 
-The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS device app** and an **unsigned iOS Simulator build**. Each successful run publishes a `CloudSurf-iOS-builds` artifact containing `CloudSurf-unsigned.ipa` and the simulator app ZIP. Download it from the run's **Artifacts** section. The IPA is unsigned and must be signed with a personal/team Apple certificate through a sideloading tool before it can be installed on an iPhone. The simulator ZIP is only for simulator use:
+The **iOS Build** GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to build:
+
+- An unsigned iOS device app packaged as `CloudSurf-unsigned.ipa`.
+- An iOS Simulator app ZIP.
+
+Download the `CloudSurf-iOS-builds` artifact from a successful workflow run.
+
+To build locally:
 
 ```sh
-brew install xcodegen imagemagick
+brew install xcodegen
 xcodegen generate
 xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
   -destination 'generic/platform=iOS Simulator' \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-Installing on a physical iPhone requires signing with an appropriate Apple signing identity and provisioning profile. Do not commit certificates, private keys or provisioning profiles; use encrypted GitHub Actions secrets for a future fully signed distribution workflow.
+## Known limitations
 
-## Current limitations
-
-- AdGuard subscriptions currently import a **basic subset** of network rules such as `||ads.example.com^`, including common resource-type options. Cosmetic rules, exception rules, scriptlets, regex rules and the complete AdGuard syntax are not supported. The built-in starter rules remain active as well.
-- Safari Web Extension packages cannot be installed inside a third-party `WKWebView`. CloudSurf instead provides a lightweight domain-scoped user-script manager. Scripts execute in the top-level page only and are not compatible with Safari extension packages or Safari extension APIs.
-- Camera and microphone permission decisions support per-host overrides. The saved Location preference is informational only: this iOS 17 deployment does not provide the public per-origin geolocation delegate needed to enforce it inside WebKit.
-- Google Drive upload requires a working OAuth configuration, an internet connection and the required Google Drive API consent. WebKit's download delegate requires a local file URL, so Drive downloads are staged in a non-backed-up app support queue while uploading or awaiting retry. Successfully uploaded files are deleted from that queue. CloudSurf cannot stream a WKDownload directly into Drive without local staging.
-- GitHub Actions produces an unsigned IPA. A signing identity and provisioning profile are still required for an installable signed build.
+- AdGuard support covers a basic subset of network host rules. Cosmetic rules, scriptlets, regex rules and the complete AdGuard syntax are not supported.
+- Safari Web Extension packages and Safari extension APIs are not supported inside WKWebView. CloudSurf provides its own domain-scoped user-script manager.
+- Camera and microphone permissions support per-host overrides. The saved Location preference is informational and is not enforced as a per-origin WebKit permission.
+- Google Drive uploads require valid OAuth configuration, network access and the required API consent. WebKit downloads are staged locally in the app support queue before upload.
+- GitHub Actions currently produces an unsigned IPA. Physical-device installation requires signing.
 
 ## Requirements
 
-- iOS 17+
+- iOS 17 or later
 - Swift 6
-- Xcode 16 or newer
+- Xcode 16 or later
 - XcodeGen
 
 ## Privacy
 
-Google OAuth refresh tokens are stored in the iOS Keychain. Downloads configured for Google Drive are staged in a non-backed-up app support queue until upload succeeds, then removed. Local downloads are saved in CloudSurf's Documents directory and exposed through the Files app.
+Google OAuth refresh tokens are stored in the iOS Keychain. Downloads destined for Google Drive are temporarily staged in the app's non-backed-up support directory and removed after a successful upload. Local downloads are stored in the app's Documents directory and are accessible through the Files app.
