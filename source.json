@@ -16,11 +16,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "buildVersion": "88",
-          "date": "2026-12-20T21:35:10Z",
-          "marketingVersion": "Build 88",
-          "localizedDescription": "Successful GitHub Actions build 88. Unsigned IPA.",
-          "downloadURL": "https://github.com/Omi773/CloudSurf/releases/download/build-88/CloudSurf-build-88-unsigned.ipa",
+          "buildVersion": "92",
+          "date": "2026-12-20T21:42:46Z",
+          "marketingVersion": "Build 92",
+          "localizedDescription": "Successful GitHub Actions build 92. Unsigned IPA.",
+          "downloadURL": "https://github.com/Omi773/CloudSurf/releases/download/build-92/CloudSurf-build-92-unsigned.ipa",
           "size": 992138,
           "minOSVersion": "17.0"
         }
