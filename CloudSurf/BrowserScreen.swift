@@ -14,7 +14,8 @@ struct BrowserScreen: View {
                 if browser.isLoading {
                     ProgressView(value: browser.progress).tint(.primary).padding(.horizontal, 12)
                 }
-                BrowserWebView(requestedURL: $requestedURL, fallbackURL: URL(string: browser.address))
+                BrowserWebView(requestedURL: $requestedURL, fallbackURL: URL(string: browser.address), tabID: browser.activeTabID)
+                    .id(browser.activeTabID)
                     .environmentObject(browser)
                     .ignoresSafeArea(edges: .bottom)
                 bottomBar
@@ -31,6 +32,10 @@ struct BrowserScreen: View {
             }
             .onChange(of: browser.address) { _, newValue in
                 addressInput = newValue
+            }
+            .onChange(of: browser.activeTabID) { _, _ in
+                addressInput = browser.address
+                requestedURL = URL(string: browser.address)
             }
         }
     }
@@ -76,6 +81,14 @@ struct BrowserScreen: View {
             Button { browser.showDownloads = true } label: { Image(systemName: "arrow.down.circle") }
             Spacer()
             Menu {
+                Button("New Tab", systemImage: "plus.square") { browser.addTab() }
+                ForEach(browser.tabs) { tab in
+                    Button {
+                        browser.selectTab(tab.id)
+                    } label: {
+                        Label(tab.title, systemImage: tab.id == browser.activeTabID ? "checkmark.circle.fill" : "globe")
+                    }
+                }
                 Button("History", systemImage: "clock") { browser.showHistory = true }
                 Button("Bookmarks", systemImage: "book") { browser.showBookmarks = true }
                 Button("Downloads", systemImage: "arrow.down.circle") { browser.showDownloads = true }

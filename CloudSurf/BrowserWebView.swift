@@ -5,20 +5,28 @@ struct BrowserWebView: UIViewRepresentable {
     @EnvironmentObject private var browser: BrowserStore
     @Binding var requestedURL: URL?
     let fallbackURL: URL?
+    let tabID: UUID
 
-    func makeCoordinator() -> Coordinator { Coordinator(browser: browser) }
+    func makeCoordinator() -> Coordinator { Coordinator(browser: browser, tabID: tabID) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.allowsInlineMediaPlayback = true
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view: WKWebView
+        if let existing = browser.webView(for: tabID) {
+            view = existing
+        } else {
+            let configuration = WKWebViewConfiguration()
+            configuration.allowsInlineMediaPlayback = true
+            configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+            view = WKWebView(frame: .zero, configuration: configuration)
+            browser.storeWebView(view, for: tabID)
+        }
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.allowsBackForwardNavigationGestures = true
         context.coordinator.webView = view
         browser.webView = view
-        if let url = requestedURL ?? fallbackURL {
+        context.coordinator.lastRequestedURL = view.url
+        if view.url == nil, let url = requestedURL ?? fallbackURL {
             context.coordinator.lastRequestedURL = url
             view.load(URLRequest(url: url))
         }
@@ -26,6 +34,7 @@ struct BrowserWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
+        browser.webView = webView
         if let url = requestedURL, url != context.coordinator.lastRequestedURL {
             context.coordinator.lastRequestedURL = url
             webView.load(URLRequest(url: url))
@@ -40,6 +49,7 @@ struct BrowserWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         let browser: BrowserStore
+        let tabID: UUID
         weak var webView: WKWebView?
         var lastRequestedURL: URL?
         private var lastDarkMode: Bool?
@@ -48,7 +58,7 @@ struct BrowserWebView: UIViewRepresentable {
         private var downloadIDs: [ObjectIdentifier: UUID] = [:]
         private var downloadLocations: [ObjectIdentifier: URL] = [:]
 
-        init(browser: BrowserStore) { self.browser = browser }
+        init(browser: BrowserStore, tabID: UUID) { self.browser = browser; self.tabID = tabID }
 
         func updateContentBlocking(_ webView: WKWebView) {
             guard contentBlockingState != browser.adBlockingEnabled else { return }
@@ -115,13 +125,16 @@ struct BrowserWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            Task { @MainActor in browser.isLoading = true; browser.progress = 0.1 }
+            Task { @MainActor in
+                browser.isLoading = true
+                browser.progress = 0.1
+                browser.updateTab(tabID, isLoading: true)
+            }
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             Task { @MainActor in
-                browser.currentURL = webView.url
-                browser.address = webView.url?.absoluteString ?? browser.address
+                browser.updateTab(tabID, url: webView.url, title: webView.title)
             }
         }
 
@@ -129,15 +142,14 @@ struct BrowserWebView: UIViewRepresentable {
             Task { @MainActor in
                 browser.isLoading = false
                 browser.progress = 1
-                if let url = webView.url { browser.recordVisit(url: url, title: webView.title ?? "") }
-                browser.canGoBack = webView.canGoBack
-                browser.canGoForward = webView.canGoForward
+                if let url = webView.url { browser.recordVisit(url: url, title: webView.title ?? "", tabID: tabID) }
+                browser.updateTab(tabID, isLoading: false, canGoBack: webView.canGoBack, canGoForward: webView.canGoForward)
                 updateWebsiteAppearance(webView)
             }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            Task { @MainActor in browser.isLoading = false }
+            Task { @MainActor in browser.isLoading = false; browser.updateTab(tabID, isLoading: false) }
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

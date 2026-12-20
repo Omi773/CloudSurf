@@ -18,6 +18,15 @@ enum SitePermission: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct BrowserTab: Identifiable, Equatable {
+    let id: UUID
+    var title: String
+    var url: URL
+    var isLoading = false
+    var canGoBack = false
+    var canGoForward = false
+}
+
 struct DownloadRecord: Identifiable, Equatable {
     let id: UUID
     var fileName: String
@@ -61,10 +70,17 @@ final class BrowserStore: ObservableObject {
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
     @Published var downloads: [DownloadRecord] = []
+    @Published var tabs: [BrowserTab] = []
+    @Published var activeTabID = UUID()
+
+    private var webViews: [UUID: WKWebView] = [:]
 
     private let defaults = UserDefaults.standard
 
     init() {
+        let initialTab = BrowserTab(id: UUID(), title: "New Tab", url: URL(string: "https://www.google.com")!)
+        tabs = [initialTab]
+        activeTabID = initialTab.id
         appearance = BrowserAppearance(rawValue: defaults.string(forKey: "cloudsurf.appearance") ?? "system") ?? .system
         forceWebsiteDarkMode = defaults.bool(forKey: "cloudsurf.forceDark")
         desktopMode = defaults.bool(forKey: "cloudsurf.desktopMode")
@@ -84,6 +100,59 @@ final class BrowserStore: ObservableObject {
            let records = try? JSONDecoder().decode([BrowserRecord].self, from: data) {
             history = records
         }
+    }
+
+    func webView(for tabID: UUID) -> WKWebView? {
+        webViews[tabID]
+    }
+
+    func storeWebView(_ webView: WKWebView, for tabID: UUID) {
+        webViews[tabID] = webView
+        if tabID == activeTabID { self.webView = webView }
+    }
+
+    @discardableResult
+    func addTab(url: URL = URL(string: "https://www.google.com")!) -> UUID {
+        let tab = BrowserTab(id: UUID(), title: "New Tab", url: url)
+        tabs.append(tab)
+        selectTab(tab.id)
+        return tab.id
+    }
+
+    func selectTab(_ id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        activeTabID = id
+        address = tab.url.absoluteString
+        currentURL = tab.url
+        currentTitle = tab.title
+        isLoading = tab.isLoading
+        canGoBack = tab.canGoBack
+        canGoForward = tab.canGoForward
+        webView = webViews[id]
+    }
+
+    func updateTab(_ id: UUID, url: URL? = nil, title: String? = nil,
+                   isLoading: Bool? = nil, canGoBack: Bool? = nil, canGoForward: Bool? = nil) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        if let url { tabs[index].url = url }
+        if let title, !title.isEmpty { tabs[index].title = title }
+        if let isLoading { tabs[index].isLoading = isLoading }
+        if let canGoBack { tabs[index].canGoBack = canGoBack }
+        if let canGoForward { tabs[index].canGoForward = canGoForward }
+        if id == activeTabID {
+            if let url { address = url.absoluteString; currentURL = url }
+            if let title, !title.isEmpty { currentTitle = title }
+            if let isLoading { self.isLoading = isLoading }
+            if let canGoBack { self.canGoBack = canGoBack }
+            if let canGoForward { self.canGoForward = canGoForward }
+        }
+    }
+
+    func closeTab(_ id: UUID) {
+        guard tabs.count > 1 else { return }
+        tabs.removeAll { $0.id == id }
+        webViews.removeValue(forKey: id)
+        if activeTabID == id, let next = tabs.first { selectTab(next.id) }
     }
 
     func navigate(to rawValue: String) -> URL? {
@@ -111,19 +180,24 @@ final class BrowserStore: ObservableObject {
         }
 
         address = url.absoluteString
+        updateTab(activeTabID, url: url)
         return url
     }
 
-    func recordVisit(url: URL, title: String) {
+    func recordVisit(url: URL, title: String, tabID: UUID) {
         let record = BrowserRecord(title: title.isEmpty ? url.host ?? url.absoluteString : title, url: url)
         history.insert(record, at: 0)
         history = Array(history.prefix(500))
         if let data = try? JSONEncoder().encode(history) {
             defaults.set(data, forKey: "cloudsurf.history")
         }
-        currentURL = url
-        currentTitle = record.title
-        address = url.absoluteString
+        updateTab(tabID, url: url, title: record.title, isLoading: false,
+                  canGoBack: webViews[tabID]?.canGoBack, canGoForward: webViews[tabID]?.canGoForward)
+        if tabID == activeTabID {
+            currentURL = url
+            currentTitle = record.title
+            address = url.absoluteString
+        }
     }
 
     func toggleBookmark() {
