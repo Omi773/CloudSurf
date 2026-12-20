@@ -225,6 +225,7 @@ struct BrowserWebView: UIViewRepresentable {
                 let key = ObjectIdentifier(download)
                 downloadIDs[key] = id
                 downloadLocations[key] = destination
+                browser.setDownloadFileURL(id, url: destination)
                 return destination
             } catch {
                 browser.updateDownload(id, status: "Failed: \(error.localizedDescription)")
@@ -249,6 +250,7 @@ struct BrowserWebView: UIViewRepresentable {
                         parentID: browser.selectedDriveFolderID
                     )
                     try? FileManager.default.removeItem(at: fileURL)
+                    browser.setDownloadFileURL(id, url: nil)
                     browser.updateDownload(id, status: "Uploaded to Google Drive")
                 } catch {
                     browser.updateDownload(id, status: "Upload failed: \(error.localizedDescription)")

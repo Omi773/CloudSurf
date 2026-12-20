@@ -22,6 +22,7 @@ struct DownloadRecord: Identifiable, Equatable {
     let id: UUID
     var fileName: String
     var status: String
+    var fileURL: URL?
     var date: Date = Date()
 }
 
@@ -146,6 +147,11 @@ final class BrowserStore: ObservableObject {
     func updateDownload(_ id: UUID, status: String) {
         guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
         downloads[index].status = status
+    }
+
+    func setDownloadFileURL(_ id: UUID, url: URL?) {
+        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
+        downloads[index].fileURL = url
     }
 
     func isBookmarked(_ url: URL?) -> Bool {

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DownloadsView: View {
     @EnvironmentObject private var browser: BrowserStore
+    @StateObject private var drive = GoogleDriveService.shared
 
     var body: some View {
         NavigationStack {
@@ -23,6 +24,11 @@ struct DownloadsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.fileName).lineLimit(1)
                                 Text(item.status).font(.caption).foregroundStyle(.secondary)
+                                if item.status.localizedCaseInsensitiveContains("upload failed"), item.fileURL != nil {
+                                    Button("Retry upload") { retryUpload(item) }
+                                        .font(.caption.weight(.semibold))
+                                        .disabled(!drive.isSignedIn)
+                                }
                             }
                             Spacer()
                             if item.status.contains("Uploading") || item.status == "Preparing…" {
@@ -41,6 +47,25 @@ struct DownloadsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { browser.showDownloads = false }
                 }
+            }
+        }
+    }
+
+    private func retryUpload(_ item: DownloadRecord) {
+        guard let fileURL = item.fileURL else { return }
+        browser.updateDownload(item.id, status: "Uploading to Google Drive…")
+        Task { @MainActor in
+            do {
+                try await drive.upload(
+                    fileURL: fileURL,
+                    fileName: item.fileName,
+                    parentID: browser.selectedDriveFolderID
+                )
+                try? FileManager.default.removeItem(at: fileURL)
+                browser.setDownloadFileURL(item.id, url: nil)
+                browser.updateDownload(item.id, status: "Uploaded to Google Drive")
+            } catch {
+                browser.updateDownload(item.id, status: "Upload failed: \(error.localizedDescription)")
             }
         }
     }
