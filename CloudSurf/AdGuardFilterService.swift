@@ -111,22 +111,46 @@ final class AdGuardFilterService: ObservableObject {
             seen.insert(line)
             let options = body.split(separator: "$", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
             var selectedTypes: [String] = []
-            for option in options.split(separator: ",") {
-                switch option.split(separator: "=", maxSplits: 1).first.map(String.init) ?? "" {
+            var excludedTypes = Set<String>()
+            var loadTypes: [String] = []
+            var hasUnsupportedOption = false
+
+            for rawOption in options.split(separator: ",") {
+                let option = String(rawOption).lowercased()
+                switch option {
                 case "script": selectedTypes.append("script")
+                case "~script": excludedTypes.insert("script")
                 case "image": selectedTypes.append("image")
+                case "~image": excludedTypes.insert("image")
                 case "stylesheet": selectedTypes.append("style-sheet")
+                case "~stylesheet": excludedTypes.insert("style-sheet")
                 case "font": selectedTypes.append("font")
+                case "~font": excludedTypes.insert("font")
                 case "media": selectedTypes.append("media")
+                case "~media": excludedTypes.insert("media")
                 case "xmlhttprequest", "xhr", "fetch": selectedTypes.append("raw")
-                default: break
+                case "document", "subdocument": selectedTypes.append("document")
+                case "popup": selectedTypes.append("popup")
+                case "third-party", "3p": loadTypes = ["third-party"]
+                case "~third-party", "1p": loadTypes = ["first-party"]
+                case "all": selectedTypes = resourceTypes + ["document", "popup"]
+                case "": break
+                default: hasUnsupportedOption = true
                 }
             }
-            let trigger: [String: Any] = [
+            guard !hasUnsupportedOption else { continue }
+            if selectedTypes.isEmpty { selectedTypes = resourceTypes }
+            selectedTypes = Array(Set(selectedTypes)).filter { !excludedTypes.contains($0) }.sorted()
+            guard !selectedTypes.isEmpty else { continue }
+
+            var trigger: [String: Any] = [
                 "url-filter": ".*",
                 "if-domain": [domain, "*." + domain],
-                "resource-type": selectedTypes.isEmpty ? resourceTypes : Array(Set(selectedTypes)).sorted()
+                "resource-type": selectedTypes
             ]
+            if !loadTypes.isEmpty {
+                trigger["load-type"] = loadTypes
+            }
             output.append([
                 "trigger": trigger,
                 "action": ["type": "block"]
