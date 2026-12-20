@@ -36,14 +36,14 @@ Google may require OAuth consent-screen testing or verification for the requeste
 
 ## Releases
 
-Successful builds on `main` are automatically detected by the **IPA Release** workflow. It downloads the IPA from the latest successful **iOS Build**, creates a GitHub Release, and attaches both the unsigned IPA and a versioned copy of `CHANGELOG.md`.
+Successful builds on `main` are automatically detected by the **IPA Release** workflow. It downloads the IPA from the latest successful **iOS Build**, creates a GitHub Release, and attaches both the unsigned IPA and a versioned copy of `changelogs/CHANGELOG.md`.
 
 - First release: `v0.1.0`
 - Later releases increment the patch version automatically: `v0.1.1`, `v0.1.2`, and so on.
 - Bundle identifier: `com.omi773.CloudSurf`
 - The release IPA is unsigned and must be signed before installation.
 
-Update `CHANGELOG.md` before a build when you want release notes included. The release workflow can also be started manually from **Actions → IPA Release**; it always selects the latest successful iOS build on `main`.
+Update `changelogs/CHANGELOG.md` before a build when you want release notes included. The release workflow can also be started manually from **Actions → IPA Release**; it always selects the latest successful iOS build on `main`.
 
 ## Build
 
