@@ -4,6 +4,7 @@ struct DriveFolderPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var drive = GoogleDriveService.shared
     let parentID: String
+    let parentName: String = "My Drive"
     let onSelect: (DriveFolder) -> Void
     @State private var folders: [DriveFolder] = []
     @State private var isLoading = true
@@ -32,7 +33,7 @@ struct DriveFolderPickerView: View {
                             }
                             Spacer()
                             NavigationLink {
-                                DriveFolderPickerView(parentID: folder.id, onSelect: onSelect)
+                                DriveFolderPickerView(parentID: folder.id, parentName: folder.name, onSelect: onSelect)
                             } label: {
                                 Image(systemName: "chevron.right")
                                     .font(.caption.weight(.semibold))
@@ -51,7 +52,7 @@ struct DriveFolderPickerView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Use This Folder") {
-                        let current = DriveFolder(id: parentID, name: parentID == "root" ? "My Drive" : "Selected folder")
+                        let current = DriveFolder(id: parentID, name: parentName)
                         onSelect(current)
                         dismiss()
                     }
