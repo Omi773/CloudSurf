@@ -34,6 +34,17 @@ Google Drive sign-in will not work until an OAuth client is configured.
 
 Google may require OAuth consent-screen testing or verification for the requested Drive scope. Use test users while the app is in testing.
 
+## Releases
+
+Successful builds on `main` are automatically detected by the **IPA Release** workflow. It downloads the IPA from the latest successful **iOS Build**, creates a GitHub Release, and attaches both the unsigned IPA and a versioned copy of `CHANGELOG.md`.
+
+- First release: `v0.1.0`
+- Later releases increment the patch version automatically: `v0.1.1`, `v0.1.2`, and so on.
+- Bundle identifier: `com.omi773.CloudSurf`
+- The release IPA is unsigned and must be signed before installation.
+
+Update `CHANGELOG.md` before a build when you want release notes included. The release workflow can also be started manually from **Actions → IPA Release**; it always selects the latest successful iOS build on `main`.
+
 ## Build
 
 The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS device app** and an **unsigned iOS Simulator build**. Each successful run publishes a `CloudSurf-iOS-builds` artifact containing `CloudSurf-unsigned.ipa` and the simulator app ZIP. Download it from the run's **Artifacts** section. The IPA is unsigned and must be signed with a personal/team Apple certificate through a sideloading tool before it can be installed on an iPhone. The simulator ZIP is only for simulator use:
