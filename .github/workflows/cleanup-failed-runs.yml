@@ -1,0 +1,55 @@
+name: Clean Failed Workflow Runs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-failed-workflow-runs
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete completed unsuccessful runs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Delete completed runs that did not succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t RUN_IDS < <(
+            gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" \
+              --jq '.workflow_runs[]
+                | select(.status == "completed")
+                | select(.conclusion != "success")
+                | .id'
+          )
+
+          TOTAL="${#RUN_IDS[@]}"
+          echo "Found $TOTAL completed unsuccessful workflow run(s)."
+
+          DELETED=0
+          for RUN_ID in "${RUN_IDS[@]}"; do
+            echo "Deleting workflow run $RUN_ID..."
+            gh api --method DELETE \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID"
+            DELETED=$((DELETED + 1))
+          done
+
+          {
+            echo "## Workflow run cleanup"
+            echo
+            echo "- Completed unsuccessful runs found: $TOTAL"
+            echo "- Runs deleted: $DELETED"
+            echo "- Successful runs: preserved"
+            echo "- In-progress and queued runs: preserved"
+          } >> "$GITHUB_STEP_SUMMARY"
