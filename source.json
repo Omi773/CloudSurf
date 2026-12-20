@@ -13,7 +13,18 @@
       "subtitle": "A native iOS browser built with SwiftUI and WebKit.",
       "localizedDescription": "CloudSurf is a native iOS browser with multi-tab browsing, bookmarks, history, content blocking and Google Drive download integration. These packages are unsigned and are intended for installation through a compatible sideloading app.",
       "iconURL": "https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg",
-      "versions": []
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "88",
+          "date": "2026-12-20T21:35:10Z",
+          "marketingVersion": "Build 88",
+          "localizedDescription": "Successful GitHub Actions build 88. Unsigned IPA.",
+          "downloadURL": "https://github.com/Omi773/CloudSurf/releases/download/build-88/CloudSurf-build-88-unsigned.ipa",
+          "size": 992138,
+          "minOSVersion": "17.0"
+        }
+      ]
     }
   ],
   "news": []
