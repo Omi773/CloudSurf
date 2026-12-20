@@ -67,9 +67,9 @@ The **iOS Build** workflow produces:
 
 Download the `CloudSurf-iOS-builds` artifact from a successful workflow run. Build artifacts are temporary and expire according to the workflow's retention setting.
 
-The **IPA Release** workflow publishes a GitHub Release after its matching iOS build succeeds. Release notes are maintained in [changelogs/CHANGELOG.md](changelogs/CHANGELOG.md).
+The **IPA Release** workflow is manual only. Open **Actions → IPA Release → Run workflow**, enter the release version (for example, `0.1.0`), and choose the Markdown changelog file from `changelogs/` to use for the release notes. The workflow uses the successful iOS build for the current `main` commit, writes your version into the IPA's `CFBundleShortVersionString`, and uses the build run ID as `CFBundleVersion`. The selected changelog is included in the GitHub Release description. The release includes the IPA; GitHub also provides its automatic source-code ZIP and TAR.GZ archives.
 
-**Important:** GitHub Actions produces an unsigned IPA. It must be signed with a valid Apple signing identity and provisioning profile before it can be installed on a physical iPhone.
+**Important:** The release workflow updates version metadata and repackages the unsigned IPA; it does not cryptographically re-sign it. A valid Apple signing identity and provisioning profile are still required to sign the app for installation on a physical iPhone. The version and changelog are selected manually for every release.
 
 ## Build locally
 
