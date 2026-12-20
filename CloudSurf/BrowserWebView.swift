@@ -35,6 +35,7 @@ struct BrowserWebView: UIViewRepresentable {
             ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
             : nil
         context.coordinator.updateWebsiteAppearance(webView)
+        context.coordinator.updateContentBlocking(webView)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
@@ -42,10 +43,55 @@ struct BrowserWebView: UIViewRepresentable {
         weak var webView: WKWebView?
         var lastRequestedURL: URL?
         private var lastDarkMode: Bool?
+        private var contentBlockingState: Bool?
+        private var contentRuleList: WKContentRuleList?
         private var downloadIDs: [ObjectIdentifier: UUID] = [:]
         private var downloadLocations: [ObjectIdentifier: URL] = [:]
 
         init(browser: BrowserStore) { self.browser = browser }
+
+        func updateContentBlocking(_ webView: WKWebView) {
+            guard contentBlockingState != browser.adBlockingEnabled else { return }
+            contentBlockingState = browser.adBlockingEnabled
+            let controller = webView.configuration.userContentController
+            if let contentRuleList {
+                controller.remove(contentRuleList)
+                self.contentRuleList = nil
+            }
+            guard browser.adBlockingEnabled else { return }
+
+            let rules = """
+            [
+              {
+                "trigger": {
+                  "url-filter": ".*",
+                  "if-domain": [
+                    "doubleclick.net", "*.doubleclick.net",
+                    "googlesyndication.com", "*.googlesyndication.com",
+                    "googleadservices.com", "*.googleadservices.com",
+                    "adservice.google.com", "*.adservice.google.com",
+                    "adnxs.com", "*.adnxs.com",
+                    "taboola.com", "*.taboola.com",
+                    "outbrain.com", "*.outbrain.com",
+                    "scorecardresearch.com", "*.scorecardresearch.com",
+                    "hotjar.com", "*.hotjar.com",
+                    "google-analytics.com", "*.google-analytics.com"
+                  ],
+                  "resource-type": ["script", "image", "style-sheet", "font", "media", "raw", "popup"]
+                },
+                "action": { "type": "block" }
+              }
+            ]
+            """
+            WKContentRuleListStore.default().compileContentRuleList(
+                forIdentifier: "CloudSurfBasicAdAndTrackerRules",
+                encodedContentRuleList: rules
+            ) { [weak self, weak webView] list, _ in
+                guard let self, let webView, let list, self.browser.adBlockingEnabled else { return }
+                self.contentRuleList = list
+                webView.configuration.userContentController.add(list)
+            }
+        }
 
         func updateWebsiteAppearance(_ webView: WKWebView) {
             guard lastDarkMode != browser.forceWebsiteDarkMode else { return }
@@ -96,6 +142,35 @@ struct BrowserWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             Task { @MainActor in browser.isLoading = false }
+        }
+
+        func webView(_ webView: WKWebView,
+                     requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType,
+                     decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {
+            let permission: SitePermission
+            switch type {
+            case .camera:
+                permission = browser.cameraPermission
+            case .microphone:
+                permission = browser.microphonePermission
+            case .cameraAndMicrophone:
+                if browser.cameraPermission == .block || browser.microphonePermission == .block {
+                    permission = .block
+                } else if browser.cameraPermission == .allow && browser.microphonePermission == .allow {
+                    permission = .allow
+                } else {
+                    permission = .ask
+                }
+            @unknown default:
+                permission = .ask
+            }
+            switch permission {
+            case .allow: decisionHandler(.grant)
+            case .block: decisionHandler(.deny)
+            case .ask: decisionHandler(.prompt)
+            }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
