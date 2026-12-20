@@ -84,7 +84,7 @@ final class AdGuardFilterService: ObservableObject {
     }
 
     private static func convertSupportedRules(from text: String) -> [[String: Any]] {
-        let resourceTypes = ["script", "image", "style-sheet", "font", "media", "raw"]
+        let resourceTypes = ["document", "script", "image", "style-sheet", "font", "media", "raw", "popup"]
         var seen = Set<String>()
         var output: [[String: Any]] = []
 
