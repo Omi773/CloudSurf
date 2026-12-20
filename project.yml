@@ -16,6 +16,8 @@ settings:
     INFOPLIST_KEY_NSCameraUsageDescription: CloudSurf allows websites to use your camera when you grant permission.
     INFOPLIST_KEY_NSMicrophoneUsageDescription: CloudSurf allows websites to use your microphone when you grant permission.
     INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+    GOOGLE_OAUTH_CLIENT_ID: REPLACE_WITH_IOS_CLIENT_ID.apps.googleusercontent.com
+    GOOGLE_OAUTH_REVERSED_CLIENT_ID: com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID
 targets:
   CloudSurf:
     type: application
@@ -28,7 +30,7 @@ targets:
         INFOPLIST_KEY_CFBundleName: CloudSurf
     info:
       properties:
-        GoogleOAuthClientID: ""
+        GoogleOAuthClientID: $(GOOGLE_OAUTH_CLIENT_ID)
         CFBundleURLTypes:
           - CFBundleURLName: Google OAuth
             CFBundleURLSchemes:
