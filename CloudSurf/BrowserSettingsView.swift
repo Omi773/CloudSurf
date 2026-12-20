@@ -22,11 +22,11 @@ struct BrowserSettingsView: View {
                 }
                 Section("Privacy & protection") {
                     Toggle("Ad and tracker blocking", isOn: $browser.adBlockingEnabled)
-                    Text("Uses a built-in starter ruleset for common ad and tracker domains; full AdGuard filter subscriptions are not supported yet.")
+                    Text("Uses built-in rules plus the supported AdGuard host-rule subset configured below. Advanced AdGuard rules are not supported.")
                         .font(.caption).foregroundStyle(.secondary)
                     permissionPicker("Microphone", selection: $browser.microphonePermission)
                     permissionPicker("Camera", selection: $browser.cameraPermission)
-                    permissionPicker("Location", selection: $browser.locationPermission)
+                    permissionPicker("Location preference (not enforced)", selection: $browser.locationPermission)
                     Text("Camera and microphone settings above are default choices. Site-specific overrides are available below. Location is an informational preference on this iOS deployment; WebKit does not expose the required public per-origin geolocation delegate here.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
