@@ -88,21 +88,23 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/CloudSurfSimulator" \
             CODE_SIGNING_ALLOWED=NO "${BUILD_SETTINGS[@]}" build
 
-      - name: Package unsigned app bundles
+      - name: Package unsigned iOS IPA and simulator app
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/CloudSurfArtifacts"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/CloudSurfDevice/Build/Products/Debug-iphoneos/CloudSurf.app" \
-            "$RUNNER_TEMP/CloudSurfArtifacts/CloudSurf-device-unsigned.zip"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/CloudSurfSimulator/Build/Products/Debug-iphonesimulator/CloudSurf.app" \
+          mkdir -p "$RUNNER_TEMP/CloudSurfArtifacts" "$RUNNER_TEMP/CloudSurfIPARoot/Payload"
+          DEVICE_APP="$RUNNER_TEMP/CloudSurfDevice/Build/Products/Debug-iphoneos/CloudSurf.app"
+          SIMULATOR_APP="$RUNNER_TEMP/CloudSurfSimulator/Build/Products/Debug-iphonesimulator/CloudSurf.app"
+          test -d "$DEVICE_APP"
+          test -d "$SIMULATOR_APP"
+          ditto "$DEVICE_APP" "$RUNNER_TEMP/CloudSurfIPARoot/Payload/CloudSurf.app"
+          (cd "$RUNNER_TEMP/CloudSurfIPARoot" && /usr/bin/zip -qry "$RUNNER_TEMP/CloudSurfArtifacts/CloudSurf-unsigned.ipa" Payload)
+          ditto -c -k --sequesterRsrc --keepParent "$SIMULATOR_APP" \
             "$RUNNER_TEMP/CloudSurfArtifacts/CloudSurf-simulator-unsigned.zip"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CloudSurf-unsigned-builds
-          path: ${{ runner.temp }}/CloudSurfArtifacts/*.zip
+          name: CloudSurf-iOS-builds
+          path: ${{ runner.temp }}/CloudSurfArtifacts/*
           if-no-files-found: error
           retention-days: 14
