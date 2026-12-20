@@ -1,6 +1,12 @@
 # CloudSurf
 
+![CloudSurf dark app icon](CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg)
+
 CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, with a cloud-first download workflow.
+
+## App icon
+
+CloudSurf uses the supplied hand-sketched compass artwork. iOS automatically displays the light icon in Light Appearance and the dark icon in Dark Appearance from the AppIcon asset's luminosity variants.
 
 ## Implemented
 
@@ -33,7 +39,7 @@ Google may require OAuth consent-screen testing or verification for the requeste
 The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS device app** and an **unsigned iOS Simulator build**. Each successful run publishes a `CloudSurf-iOS-builds` artifact containing `CloudSurf-unsigned.ipa` and the simulator app ZIP. Download it from the run's **Artifacts** section. The IPA is unsigned and must be signed with a personal/team Apple certificate through a sideloading tool before it can be installed on an iPhone. The simulator ZIP is only for simulator use:
 
 ```sh
-brew install xcodegen
+brew install xcodegen imagemagick
 xcodegen generate
 xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
   -destination 'generic/platform=iOS Simulator' \

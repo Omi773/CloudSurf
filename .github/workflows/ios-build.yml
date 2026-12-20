@@ -31,8 +31,18 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install build tools
+        run: brew install xcodegen imagemagick
+
+      - name: Render light and dark app icons
+        run: |
+          set -euo pipefail
+          ICON_DIR="CloudSurf/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          magick -background white "$ICON_DIR/CloudSurf-Light.svg" -resize 1024x1024 "$ICON_DIR/CloudSurf-Light.png"
+          magick -background white "$ICON_DIR/CloudSurf-Dark.svg" -resize 1024x1024 "$ICON_DIR/CloudSurf-Dark.png"
+          test -s "$ICON_DIR/CloudSurf-Light.png"
+          test -s "$ICON_DIR/CloudSurf-Dark.png"
 
       - name: Generate Xcode project
         run: xcodegen generate
