@@ -78,7 +78,7 @@ struct BrowserSettingsView: View {
                 }
             }
             .sheet(isPresented: $showingFolderPicker) {
-                DriveFolderPickerView(parentID: "root") { folder in
+                DriveFolderPickerView(parentID: "root", parentName: "My Drive") { folder in
                     browser.selectedDriveFolderID = folder.id
                     browser.selectedDriveFolderName = folder.name
                     showingFolderPicker = false
