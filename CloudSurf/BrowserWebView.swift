@@ -126,9 +126,8 @@ struct BrowserWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             Task { @MainActor in
-                browser.isLoading = true
-                browser.progress = 0.1
                 browser.updateTab(tabID, isLoading: true)
+                if tabID == browser.activeTabID { browser.progress = 0.1 }
             }
         }
 
@@ -140,8 +139,7 @@ struct BrowserWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Task { @MainActor in
-                browser.isLoading = false
-                browser.progress = 1
+                if tabID == browser.activeTabID { browser.progress = 1 }
                 if let url = webView.url { browser.recordVisit(url: url, title: webView.title ?? "", tabID: tabID) }
                 browser.updateTab(tabID, isLoading: false, canGoBack: webView.canGoBack, canGoForward: webView.canGoForward)
                 updateWebsiteAppearance(webView)
@@ -149,11 +147,17 @@ struct BrowserWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            Task { @MainActor in browser.isLoading = false; browser.updateTab(tabID, isLoading: false) }
+            Task { @MainActor in
+                browser.updateTab(tabID, isLoading: false)
+                if tabID == browser.activeTabID { browser.progress = 0 }
+            }
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            Task { @MainActor in browser.isLoading = false }
+            Task { @MainActor in
+                browser.updateTab(tabID, isLoading: false)
+                if tabID == browser.activeTabID { browser.progress = 0 }
+            }
         }
 
         func webView(_ webView: WKWebView,

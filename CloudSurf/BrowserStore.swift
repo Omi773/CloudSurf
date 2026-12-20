@@ -18,7 +18,7 @@ enum SitePermission: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-struct BrowserTab: Identifiable, Equatable {
+struct BrowserTab: Codable, Identifiable, Equatable {
     let id: UUID
     var title: String
     var url: URL
@@ -70,17 +70,30 @@ final class BrowserStore: ObservableObject {
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
     @Published var downloads: [DownloadRecord] = []
-    @Published var tabs: [BrowserTab] = []
-    @Published var activeTabID = UUID()
+    @Published var tabs: [BrowserTab] = [] { didSet { if let data = try? JSONEncoder().encode(tabs) { defaults.set(data, forKey: "cloudsurf.tabs") } } }
+    @Published var activeTabID = UUID() { didSet { defaults.set(activeTabID.uuidString, forKey: "cloudsurf.activeTabID") } }
 
     private var webViews: [UUID: WKWebView] = [:]
 
     private let defaults = UserDefaults.standard
 
     init() {
-        let initialTab = BrowserTab(id: UUID(), title: "New Tab", url: URL(string: "https://www.google.com")!)
-        tabs = [initialTab]
-        activeTabID = initialTab.id
+        if let data = defaults.data(forKey: "cloudsurf.tabs"),
+           let savedTabs = try? JSONDecoder().decode([BrowserTab].self, from: data),
+           !savedTabs.isEmpty {
+            tabs = savedTabs
+            let savedID = UUID(uuidString: defaults.string(forKey: "cloudsurf.activeTabID") ?? "")
+            activeTabID = savedTabs.first(where: { $0.id == savedID })?.id ?? savedTabs[0].id
+            if let active = savedTabs.first(where: { $0.id == activeTabID }) {
+                address = active.url.absoluteString
+                currentURL = active.url
+                currentTitle = active.title
+            }
+        } else {
+            let initialTab = BrowserTab(id: UUID(), title: "New Tab", url: URL(string: "https://www.google.com")!)
+            tabs = [initialTab]
+            activeTabID = initialTab.id
+        }
         appearance = BrowserAppearance(rawValue: defaults.string(forKey: "cloudsurf.appearance") ?? "system") ?? .system
         forceWebsiteDarkMode = defaults.bool(forKey: "cloudsurf.forceDark")
         desktopMode = defaults.bool(forKey: "cloudsurf.desktopMode")
@@ -128,6 +141,7 @@ final class BrowserStore: ObservableObject {
         isLoading = tab.isLoading
         canGoBack = tab.canGoBack
         canGoForward = tab.canGoForward
+        progress = tab.isLoading ? 0.1 : 0
         webView = webViews[id]
     }
 
@@ -149,7 +163,14 @@ final class BrowserStore: ObservableObject {
     }
 
     func closeTab(_ id: UUID) {
-        guard tabs.count > 1 else { return }
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        if tabs.count == 1 {
+            webViews.removeValue(forKey: id)
+            let replacement = BrowserTab(id: UUID(), title: "New Tab", url: URL(string: "https://www.google.com")!)
+            tabs = [replacement]
+            selectTab(replacement.id)
+            return
+        }
         tabs.removeAll { $0.id == id }
         webViews.removeValue(forKey: id)
         if activeTabID == id, let next = tabs.first { selectTab(next.id) }

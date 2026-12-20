@@ -89,6 +89,9 @@ struct BrowserScreen: View {
                         Label(tab.title, systemImage: tab.id == browser.activeTabID ? "checkmark.circle.fill" : "globe")
                     }
                 }
+                Button("Close Current Tab", systemImage: "xmark.square", role: .destructive) {
+                    browser.closeTab(browser.activeTabID)
+                }
                 Button("History", systemImage: "clock") { browser.showHistory = true }
                 Button("Bookmarks", systemImage: "book") { browser.showBookmarks = true }
                 Button("Downloads", systemImage: "arrow.down.circle") { browser.showDownloads = true }
