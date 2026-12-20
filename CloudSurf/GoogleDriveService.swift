@@ -22,6 +22,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
     private let clientID = Bundle.main.object(forInfoDictionaryKey: "GoogleOAuthClientID") as? String ?? ""
     private let keychainKey = "CloudSurf.GoogleDrive.RefreshToken"
     private var accessToken: String?
+    private var accessTokenExpiresAt: Date?
     private var authSession: ASWebAuthenticationSession?
 
     private var callbackScheme: String {
@@ -37,7 +38,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
     }
 
     func signIn() async throws {
-        guard !clientID.isEmpty, !clientID.contains("YOUR_") else {
+        guard !clientID.isEmpty, !clientID.contains("YOUR_"), !clientID.contains("REPLACE_WITH") else {
             throw DriveError.missingClientID
         }
 
@@ -82,6 +83,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
                     do {
                         let tokens = try await self.exchangeAuthorizationCode(code, verifier: verifier)
                         self.accessToken = tokens.accessToken
+                        self.accessTokenExpiresAt = Date().addingTimeInterval(tokens.expiresIn ?? 3600)
                         if let refreshToken = tokens.refreshToken {
                             KeychainTokenStore.save(refreshToken, key: self.keychainKey)
                         }
@@ -102,6 +104,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
 
     func signOut() {
         accessToken = nil
+        accessTokenExpiresAt = nil
         KeychainTokenStore.delete(key: keychainKey)
         isSignedIn = false
         folders = []
@@ -182,7 +185,9 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
     }
 
     private func validAccessToken() async throws -> String {
-        if let accessToken { return accessToken }
+        if let accessToken, let expiry = accessTokenExpiresAt, expiry.timeIntervalSinceNow > 60 {
+            return accessToken
+        }
         guard let refreshToken = KeychainTokenStore.read(key: keychainKey) else {
             throw DriveError.notSignedIn
         }
@@ -198,6 +203,7 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
         try Self.validate(response)
         let tokens = try JSONDecoder().decode(TokenResponse.self, from: data)
         accessToken = tokens.accessToken
+        accessTokenExpiresAt = Date().addingTimeInterval(tokens.expiresIn ?? 3600)
         return tokens.accessToken
     }
 
@@ -246,9 +252,11 @@ final class GoogleDriveService: NSObject, ObservableObject, ASWebAuthenticationP
     private struct TokenResponse: Decodable {
         let accessToken: String
         let refreshToken: String?
+        let expiresIn: Double?
         enum CodingKeys: String, CodingKey {
             case accessToken = "access_token"
             case refreshToken = "refresh_token"
+            case expiresIn = "expires_in"
         }
     }
 
