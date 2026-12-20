@@ -18,6 +18,25 @@ enum SitePermission: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct BrowserUserScript: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var name: String
+    var domains: String
+    var source: String
+    var isEnabled: Bool = true
+
+    func matches(host: String?) -> Bool {
+        guard let host = host?.lowercased(), !host.isEmpty else { return false }
+        let allowedDomains = domains.split(separator: ",").map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }.filter { !$0.isEmpty }
+        return allowedDomains.contains { domain in
+            let normalized = domain.hasPrefix("*.") ? String(domain.dropFirst(2)) : domain
+            return host == normalized || host.hasSuffix("." + normalized)
+        }
+    }
+}
+
 struct BrowserTab: Codable, Identifiable, Equatable {
     let id: UUID
     var title: String
@@ -67,6 +86,12 @@ final class BrowserStore: ObservableObject {
     @Published var microphonePermission: SitePermission = .ask { didSet { defaults.set(microphonePermission.rawValue, forKey: "cloudsurf.microphonePermission") } }
     @Published var cameraPermission: SitePermission = .ask { didSet { defaults.set(cameraPermission.rawValue, forKey: "cloudsurf.cameraPermission") } }
     @Published var locationPermission: SitePermission = .ask { didSet { defaults.set(locationPermission.rawValue, forKey: "cloudsurf.locationPermission") } }
+    @Published var sitePermissions: [String: [String: String]] = [:] {
+        didSet { if let data = try? JSONEncoder().encode(sitePermissions) { defaults.set(data, forKey: "cloudsurf.sitePermissions") } }
+    }
+    @Published var userScripts: [BrowserUserScript] = [] {
+        didSet { if let data = try? JSONEncoder().encode(userScripts) { defaults.set(data, forKey: "cloudsurf.userScripts") } }
+    }
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
     @Published var downloads: [DownloadRecord] = [] { didSet { if let data = try? JSONEncoder().encode(downloads) { defaults.set(data, forKey: "cloudsurf.downloads") } } }
@@ -105,6 +130,14 @@ final class BrowserStore: ObservableObject {
         microphonePermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.microphonePermission") ?? "ask") ?? .ask
         cameraPermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.cameraPermission") ?? "ask") ?? .ask
         locationPermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.locationPermission") ?? "ask") ?? .ask
+        if let data = defaults.data(forKey: "cloudsurf.sitePermissions"),
+           let saved = try? JSONDecoder().decode([String: [String: String]].self, from: data) {
+            sitePermissions = saved
+        }
+        if let data = defaults.data(forKey: "cloudsurf.userScripts"),
+           let saved = try? JSONDecoder().decode([BrowserUserScript].self, from: data) {
+            userScripts = saved
+        }
         if let data = defaults.data(forKey: "cloudsurf.bookmarks"),
            let records = try? JSONDecoder().decode([BrowserRecord].self, from: data) {
             bookmarks = records
@@ -251,6 +284,36 @@ final class BrowserStore: ObservableObject {
     func setDownloadFileURL(_ id: UUID, url: URL?) {
         guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
         downloads[index].fileURL = url
+    }
+
+    func permission(for host: String?, kind: String, fallback: SitePermission) -> SitePermission {
+        guard let host = host?.lowercased(), let raw = sitePermissions[host]?[kind],
+              let value = SitePermission(rawValue: raw) else { return fallback }
+        return value
+    }
+
+    func setPermission(_ permission: SitePermission, for host: String, kind: String) {
+        let normalizedHost = host.lowercased()
+        var values = sitePermissions[normalizedHost] ?? [:]
+        values[kind] = permission.rawValue
+        sitePermissions[normalizedHost] = values
+    }
+
+    func addUserScript(name: String, domains: String, source: String) {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanDomains = domains.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanSource = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty, !cleanDomains.isEmpty, !cleanSource.isEmpty else { return }
+        userScripts.append(BrowserUserScript(name: cleanName, domains: cleanDomains, source: cleanSource))
+    }
+
+    func setUserScriptEnabled(_ id: UUID, enabled: Bool) {
+        guard let index = userScripts.firstIndex(where: { $0.id == id }) else { return }
+        userScripts[index].isEnabled = enabled
+    }
+
+    func removeUserScript(_ id: UUID) {
+        userScripts.removeAll { $0.id == id }
     }
 
     func isBookmarked(_ url: URL?) -> Bool {
