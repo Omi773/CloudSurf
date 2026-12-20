@@ -129,7 +129,7 @@ struct BrowserWebView: UIViewRepresentable {
 
         private func prepareDownloadDestination(_ download: WKDownload, suggestedFilename: String) -> URL? {
             let safeName = URL(fileURLWithPath: suggestedFilename).lastPathComponent
-            let fileName = safeName.isEmpty ? "download-\\(UUID().uuidString)" : safeName
+            let fileName = safeName.isEmpty ? "download-\(UUID().uuidString)" : safeName
             let id = browser.addDownload(fileName: fileName)
             if browser.downloadDestination != "On My iPhone" && !GoogleDriveService.shared.isSignedIn {
                 browser.updateDownload(id, status: "Connect Google Drive in Settings before downloading.")
@@ -148,7 +148,7 @@ struct BrowserWebView: UIViewRepresentable {
                 while FileManager.default.fileExists(atPath: destination.path) {
                     let base = (fileName as NSString).deletingPathExtension
                     let ext = (fileName as NSString).pathExtension
-                    let candidate = ext.isEmpty ? "\\(base) (\\(suffix))" : "\\(base) (\\(suffix)).\\(ext)"
+                    let candidate = ext.isEmpty ? "\(base) (\(suffix))" : "\(base) (\(suffix)).\(ext)"
                     destination = directory.appendingPathComponent(candidate)
                     suffix += 1
                 }
@@ -157,7 +157,7 @@ struct BrowserWebView: UIViewRepresentable {
                 downloadLocations[key] = destination
                 return destination
             } catch {
-                browser.updateDownload(id, status: "Failed: \\(error.localizedDescription)")
+                browser.updateDownload(id, status: "Failed: \(error.localizedDescription)")
                 return nil
             }
         }
