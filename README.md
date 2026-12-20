@@ -1,6 +1,6 @@
 # CloudSurf
 
-![CloudSurf dark app icon](CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg)
+![CloudSurf dark app icon](https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg)
 
 CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, with a cloud-first download workflow.
 
