@@ -10,12 +10,6 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
-    GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_CFBundleDisplayName: CloudSurf
-    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: CloudSurf uses your location only when a website you trust requests it.
-    INFOPLIST_KEY_NSCameraUsageDescription: CloudSurf allows websites to use your camera when you grant permission.
-    INFOPLIST_KEY_NSMicrophoneUsageDescription: CloudSurf allows websites to use your microphone when you grant permission.
-    INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
     GOOGLE_OAUTH_CLIENT_ID: REPLACE_WITH_IOS_CLIENT_ID.apps.googleusercontent.com
     GOOGLE_OAUTH_REVERSED_CLIENT_ID: com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID
 targets:
@@ -27,11 +21,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omi773.CloudSurf
-        INFOPLIST_KEY_CFBundleName: CloudSurf
     info:
-      properties:
-        GoogleOAuthClientID: $(GOOGLE_OAUTH_CLIENT_ID)
-        CFBundleURLTypes:
-          - CFBundleURLName: Google OAuth
-            CFBundleURLSchemes:
-              - $(GOOGLE_OAUTH_REVERSED_CLIENT_ID)
+      path: CloudSurf/Info.plist
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: NO
