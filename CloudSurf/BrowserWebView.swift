@@ -26,6 +26,7 @@ struct BrowserWebView: UIViewRepresentable {
         context.coordinator.webView = view
         browser.webView = view
         context.coordinator.lastRequestedURL = view.url
+        context.coordinator.updateUserScripts(view, host: view.url?.host ?? requestedURL?.host ?? fallbackURL?.host)
         if view.url == nil, let url = requestedURL ?? fallbackURL {
             context.coordinator.lastRequestedURL = url
             view.load(URLRequest(url: url))
@@ -45,6 +46,7 @@ struct BrowserWebView: UIViewRepresentable {
             : nil
         context.coordinator.updateWebsiteAppearance(webView)
         context.coordinator.updateContentBlocking(webView)
+        context.coordinator.updateUserScripts(webView, host: webView.url?.host ?? requestedURL?.host ?? fallbackURL?.host)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
@@ -55,6 +57,7 @@ struct BrowserWebView: UIViewRepresentable {
         private var lastDarkMode: Bool?
         private var contentBlockingState: Bool?
         private var contentRuleList: WKContentRuleList?
+        private var userScriptSignature: String?
         private var downloadIDs: [ObjectIdentifier: UUID] = [:]
         private var downloadLocations: [ObjectIdentifier: URL] = [:]
 
@@ -101,6 +104,22 @@ struct BrowserWebView: UIViewRepresentable {
                 self.contentRuleList = list
                 webView.configuration.userContentController.add(list)
             }
+        }
+
+        func updateUserScripts(_ webView: WKWebView, host: String?) {
+            let scripts = browser.userScripts.filter { $0.isEnabled && $0.matches(host: host) }
+            let signature = scripts.map { "\($0.id.uuidString):\($0.source)" }.joined(separator: "\n--CLOUDSURF-SCRIPT--\n")
+            guard signature != userScriptSignature else { return }
+            let controller = webView.configuration.userContentController
+            controller.removeAllUserScripts()
+            for script in scripts {
+                controller.addUserScript(WKUserScript(
+                    source: script.source,
+                    injectionTime: .atDocumentEnd,
+                    forMainFrameOnly: false
+                ))
+            }
+            userScriptSignature = signature
         }
 
         func updateWebsiteAppearance(_ webView: WKWebView) {
@@ -168,13 +187,15 @@ struct BrowserWebView: UIViewRepresentable {
             let permission: SitePermission
             switch type {
             case .camera:
-                permission = browser.cameraPermission
+                permission = browser.permission(for: origin.host, kind: "camera", fallback: browser.cameraPermission)
             case .microphone:
-                permission = browser.microphonePermission
+                permission = browser.permission(for: origin.host, kind: "microphone", fallback: browser.microphonePermission)
             case .cameraAndMicrophone:
-                if browser.cameraPermission == .block || browser.microphonePermission == .block {
+                let camera = browser.permission(for: origin.host, kind: "camera", fallback: browser.cameraPermission)
+                let microphone = browser.permission(for: origin.host, kind: "microphone", fallback: browser.microphonePermission)
+                if camera == .block || microphone == .block {
                     permission = .block
-                } else if browser.cameraPermission == .allow && browser.microphonePermission == .allow {
+                } else if camera == .allow && microphone == .allow {
                     permission = .allow
                 } else {
                     permission = .ask
