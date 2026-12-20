@@ -1,9 +1,18 @@
 name: IPA Release
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to write into the app (for example, 0.1.0)"
+        required: true
+        type: string
+        default: "0.1.0"
+      changelog_file:
+        description: "Changelog Markdown file to use for this release"
+        required: true
+        type: string
+        default: "changelogs/0.1.0-log.md"
 
 permissions:
   actions: read
@@ -15,55 +24,81 @@ concurrency:
 
 jobs:
   release:
-    name: Publish latest successful iOS build
+    name: Publish manually selected CloudSurf release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Detect latest successful iOS build
+      - name: Validate release inputs
+        id: inputs
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          CHANGELOG_INPUT: ${{ inputs.changelog_file }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION_INPUT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must use semantic x.y.z format, for example 0.1.0."
+            exit 1
+          fi
+          case "$CHANGELOG_INPUT" in
+            changelogs/*.md) ;;
+            *)
+              echo "::error::Choose a Markdown file inside the changelogs/ directory."
+              exit 1
+              ;;
+          esac
+          if [[ ! -f "$CHANGELOG_INPUT" ]]; then
+            echo "::error::Changelog file '$CHANGELOG_INPUT' does not exist."
+            exit 1
+          fi
+          TAG="v$VERSION_INPUT"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag $TAG already exists."
+            exit 1
+          fi
+          echo "version=$VERSION_INPUT" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "changelog=$CHANGELOG_INPUT" >> "$GITHUB_OUTPUT"
+
+      - name: Find successful iOS build for this main commit
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          TARGET_SHA="${GITHUB_SHA}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            TARGET_SHA="$(git rev-parse HEAD)"
-          fi
-
           RUN_ID=""
           BUILD_SHA=""
           for attempt in $(seq 1 40); do
-            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ios-build.yml/runs?branch=main&head_sha=$TARGET_SHA&per_page=10")"
+            RUNS="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios-build.yml/runs?branch=main&head_sha=$TARGET_SHA&per_page=20")"
             RUN_ID="$(jq -r '[.workflow_runs[] | select(.head_sha == "'"$TARGET_SHA"'") | select(.status == "completed" and .conclusion == "success")][0].id // empty' <<< "$RUNS")"
             BUILD_SHA="$(jq -r '[.workflow_runs[] | select(.head_sha == "'"$TARGET_SHA"'") | select(.status == "completed" and .conclusion == "success")][0].head_sha // empty' <<< "$RUNS")"
             if [[ -n "$RUN_ID" && -n "$BUILD_SHA" ]]; then
               break
             fi
-
-            IN_PROGRESS="$(jq -r '[.workflow_runs[] | select(.head_sha == "'"$TARGET_SHA"'") | select(.status != "completed") ] | length' <<< "$RUNS")"
+            IN_PROGRESS="$(jq -r '[.workflow_runs[] | select(.head_sha == "'"$TARGET_SHA"'") | select(.status != "completed")] | length' <<< "$RUNS")"
             if [[ "$IN_PROGRESS" == "0" && "$attempt" -gt 3 ]]; then
-              echo "::error::No successful iOS Build found for pushed commit $TARGET_SHA."
-              jq -r '.workflow_runs[] | [.id, .status, .conclusion, .head_sha] | @tsv' <<< "$RUNS"
+              echo "::error::No successful iOS Build exists for current main commit $TARGET_SHA. Run iOS Build first."
               exit 1
             fi
-            echo "Waiting for iOS Build for $TARGET_SHA (attempt $attempt/40)..."
+            echo "Waiting for the iOS Build for $TARGET_SHA (attempt $attempt/40)..."
             sleep 30
           done
-
           if [[ -z "$RUN_ID" || -z "$BUILD_SHA" ]]; then
-            echo "::error::Timed out waiting for a successful iOS Build for $TARGET_SHA."
+            echo "::error::Timed out waiting for a successful iOS Build."
             exit 1
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "build_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
-          echo "Latest successful iOS build: run $RUN_ID ($BUILD_SHA)"
+          echo "Found successful build run $RUN_ID ($BUILD_SHA)."
 
-      - name: Download IPA from latest successful build
+      - name: Download IPA from successful build
         uses: actions/download-artifact@v4
         with:
           name: CloudSurf-iOS-builds
@@ -71,58 +106,50 @@ jobs:
           github-token: ${{ github.token }}
           path: release-artifacts
 
-      - name: Prepare version and release files
-        id: version
+      - name: Set app version and package release IPA
+        env:
+          VERSION: ${{ steps.inputs.outputs.version }}
+          BUILD_NUMBER: ${{ steps.latest.outputs.run_id }}
         run: |
           set -euo pipefail
           IPA="$(find release-artifacts -type f -name 'CloudSurf-unsigned.ipa' -print -quit)"
           if [[ -z "$IPA" ]]; then
-            echo "::error::CloudSurf-unsigned.ipa was not found in the successful build artifact."
+            echo "::error::CloudSurf-unsigned.ipa was not found in the build artifact."
             find release-artifacts -maxdepth 3 -type f -print
             exit 1
           fi
 
-          git fetch --force --tags origin
-          LATEST_TAG="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
-          if [[ -z "$LATEST_TAG" ]]; then
-            VERSION="0.1.0"
-          else
-            CURRENT="${LATEST_TAG#v}"
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-            if [[ ! "$MAJOR" =~ ^[0-9]+$ || ! "$MINOR" =~ ^[0-9]+$ || ! "$PATCH" =~ ^[0-9]+$ ]]; then
-              echo "::error::Latest tag '$LATEST_TAG' is not a semantic x.y.z version."
-              exit 1
-            fi
-            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
-          fi
-
-          TAG="v$VERSION"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "::error::Release tag $TAG already exists."
+          WORK="$RUNNER_TEMP/cloudsurf-ipa"
+          mkdir -p "$WORK/unpacked/Payload" release-files
+          unzip -q "$IPA" -d "$WORK/unpacked"
+          INFO_PLIST="$WORK/unpacked/Payload/CloudSurf.app/Info.plist"
+          if [[ ! -f "$INFO_PLIST" ]]; then
+            echo "::error::CloudSurf.app/Info.plist was not found inside the IPA."
             exit 1
           fi
 
-          mkdir -p release-files
-          cp "$IPA" "release-files/CloudSurf-$VERSION-unsigned.ipa"
-          cp changelogs/CHANGELOG.md "release-files/CloudSurf-$VERSION-changelogs/CHANGELOG.md"
-          {
-            echo "# CloudSurf $VERSION"
-            echo
-            echo "- Bundle ID: com.omi773.CloudSurf"
-            echo "- Source build: ${{ steps.latest.outputs.build_sha }}"
-            echo "- Build run: ${{ steps.latest.outputs.run_id }}"
-            echo
-            cat changelogs/CHANGELOG.md
-            echo
-            echo "> This IPA is unsigned. Sign it with SideStore or another compatible signing method before installing."
-          } > release-files/release-notes.md
+          python3 - "$INFO_PLIST" "$VERSION" "$BUILD_NUMBER" <<'PY'
+          import plistlib
+          import sys
+          path, version, build = sys.argv[1:]
+          with open(path, "rb") as f:
+              info = plistlib.load(f)
+          info["CFBundleShortVersionString"] = version
+          info["CFBundleVersion"] = build
+          with open(path, "wb") as f:
+              plistlib.dump(info, f, fmt=plistlib.FMT_BINARY)
+          print(f"Set CFBundleShortVersionString={version}")
+          print(f"Set CFBundleVersion={build}")
+          PY
 
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          OUTPUT="$GITHUB_WORKSPACE/release-files/CloudSurf-$VERSION-unsigned.ipa"
+          (cd "$WORK/unpacked" && zip -qry "$OUTPUT" Payload)
+          test -s "$OUTPUT"
+          echo "Prepared $OUTPUT"
 
       - name: Create and push version tag
         env:
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ steps.inputs.outputs.tag }}
           BUILD_SHA: ${{ steps.latest.outputs.build_sha }}
         run: |
           set -euo pipefail
@@ -132,12 +159,27 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.inputs.outputs.version }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+          CHANGELOG_FILE: ${{ steps.inputs.outputs.changelog }}
+          BUILD_SHA: ${{ steps.latest.outputs.build_sha }}
+          BUILD_RUN_ID: ${{ steps.latest.outputs.run_id }}
         run: |
           set -euo pipefail
+          {
+            echo "# CloudSurf $VERSION"
+            echo
+            echo "- Bundle ID: com.omi773.CloudSurf"
+            echo "- App version: $VERSION"
+            echo "- Build run: $BUILD_RUN_ID"
+            echo "- Source commit: $BUILD_SHA"
+            echo
+            cat "$CHANGELOG_FILE"
+            echo
+            echo "> The attached IPA is unsigned. This workflow updates version metadata; it does not cryptographically sign the app."
+          } > release-files/release-notes.md
+
           gh release create "$TAG" \
             "release-files/CloudSurf-$VERSION-unsigned.ipa" \
-            "release-files/CloudSurf-$VERSION-changelogs/CHANGELOG.md" \
             --title "CloudSurf $VERSION" \
             --notes-file release-files/release-notes.md
