@@ -1,0 +1,20 @@
+{
+  "name": "Omi773",
+  "identifier": "com.omi773.cloudsurf.source",
+  "sourceURL": "https://raw.githubusercontent.com/Omi773/CloudSurf/main/source.json",
+  "subtitle": "Official CloudSurf iOS builds",
+  "description": "CloudSurf releases and the five most recent successful development builds.",
+  "iconURL": "https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg",
+  "apps": [
+    {
+      "name": "CloudSurf",
+      "bundleIdentifier": "com.omi773.CloudSurf",
+      "developerName": "Omi773",
+      "subtitle": "A native iOS browser built with SwiftUI and WebKit.",
+      "localizedDescription": "CloudSurf is a native iOS browser with multi-tab browsing, bookmarks, history, content blocking and Google Drive download integration. These packages are unsigned and are intended for installation through a compatible sideloading app.",
+      "iconURL": "https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg",
+      "versions": []
+    }
+  ],
+  "news": []
+}
