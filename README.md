@@ -84,8 +84,8 @@ Generate the Xcode project and build for the iOS Simulator:
 ```sh
 brew install xcodegen
 xcodegen generate
-xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \\
-  -destination 'generic/platform=iOS Simulator' \\
+xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
+  -destination 'generic/platform=iOS Simulator' \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
