@@ -1,0 +1,28 @@
+name: CloudSurf
+options:
+  bundleIdPrefix: com.omi773
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: CloudSurf
+    INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: CloudSurf uses your location only when a website you trust requests it.
+    INFOPLIST_KEY_NSCameraUsageDescription: CloudSurf allows websites to use your camera when you grant permission.
+    INFOPLIST_KEY_NSMicrophoneUsageDescription: CloudSurf allows websites to use your microphone when you grant permission.
+    INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+targets:
+  CloudSurf:
+    type: application
+    platform: iOS
+    sources:
+      - path: CloudSurf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omi773.CloudSurf
+        INFOPLIST_KEY_CFBundleName: CloudSurf
