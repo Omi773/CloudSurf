@@ -46,17 +46,17 @@ final class BrowserStore: ObservableObject {
     @Published var showBookmarks = false
     @Published var showHistory = false
     @Published var showDownloads = false
-    @Published var appearance: BrowserAppearance = .system
-    @Published var forceWebsiteDarkMode = false
-    @Published var desktopMode = false
-    @Published var pageZoom = 100.0
-    @Published var adBlockingEnabled = true
-    @Published var downloadDestination = "Google Drive"
-    @Published var selectedDriveFolderName = "My Drive"
-    @Published var selectedDriveFolderID = "root"
-    @Published var microphonePermission: SitePermission = .ask
-    @Published var cameraPermission: SitePermission = .ask
-    @Published var locationPermission: SitePermission = .ask
+    @Published var appearance: BrowserAppearance = .system { didSet { defaults.set(appearance.rawValue, forKey: "cloudsurf.appearance") } }
+    @Published var forceWebsiteDarkMode = false { didSet { defaults.set(forceWebsiteDarkMode, forKey: "cloudsurf.forceDark") } }
+    @Published var desktopMode = false { didSet { defaults.set(desktopMode, forKey: "cloudsurf.desktopMode") } }
+    @Published var pageZoom = 100.0 { didSet { defaults.set(pageZoom, forKey: "cloudsurf.pageZoom") } }
+    @Published var adBlockingEnabled = true { didSet { defaults.set(adBlockingEnabled, forKey: "cloudsurf.adBlocking") } }
+    @Published var downloadDestination = "Google Drive" { didSet { defaults.set(downloadDestination, forKey: "cloudsurf.downloadDestination") } }
+    @Published var selectedDriveFolderName = "My Drive" { didSet { defaults.set(selectedDriveFolderName, forKey: "cloudsurf.driveFolderName") } }
+    @Published var selectedDriveFolderID = "root" { didSet { defaults.set(selectedDriveFolderID, forKey: "cloudsurf.driveFolderID") } }
+    @Published var microphonePermission: SitePermission = .ask { didSet { defaults.set(microphonePermission.rawValue, forKey: "cloudsurf.microphonePermission") } }
+    @Published var cameraPermission: SitePermission = .ask { didSet { defaults.set(cameraPermission.rawValue, forKey: "cloudsurf.cameraPermission") } }
+    @Published var locationPermission: SitePermission = .ask { didSet { defaults.set(locationPermission.rawValue, forKey: "cloudsurf.locationPermission") } }
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
     @Published var downloads: [DownloadRecord] = []
@@ -64,6 +64,17 @@ final class BrowserStore: ObservableObject {
     private let defaults = UserDefaults.standard
 
     init() {
+        appearance = BrowserAppearance(rawValue: defaults.string(forKey: "cloudsurf.appearance") ?? "system") ?? .system
+        forceWebsiteDarkMode = defaults.bool(forKey: "cloudsurf.forceDark")
+        desktopMode = defaults.bool(forKey: "cloudsurf.desktopMode")
+        pageZoom = defaults.object(forKey: "cloudsurf.pageZoom") as? Double ?? 100
+        adBlockingEnabled = defaults.object(forKey: "cloudsurf.adBlocking") as? Bool ?? true
+        downloadDestination = defaults.string(forKey: "cloudsurf.downloadDestination") ?? "Google Drive"
+        selectedDriveFolderName = defaults.string(forKey: "cloudsurf.driveFolderName") ?? "My Drive"
+        selectedDriveFolderID = defaults.string(forKey: "cloudsurf.driveFolderID") ?? "root"
+        microphonePermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.microphonePermission") ?? "ask") ?? .ask
+        cameraPermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.cameraPermission") ?? "ask") ?? .ask
+        locationPermission = SitePermission(rawValue: defaults.string(forKey: "cloudsurf.locationPermission") ?? "ask") ?? .ask
         if let data = defaults.data(forKey: "cloudsurf.bookmarks"),
            let records = try? JSONDecoder().decode([BrowserRecord].self, from: data) {
             bookmarks = records
@@ -77,8 +88,27 @@ final class BrowserStore: ObservableObject {
     func navigate(to rawValue: String) -> URL? {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let candidate = trimmed.contains("://") ? trimmed : (trimmed.contains(".") && !trimmed.contains(" ") ? "https://\(trimmed)" : "https://www.google.com/search?q=\(trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
-        guard let url = URL(string: candidate) else { return nil }
+
+        let url: URL
+        if trimmed.contains("://") {
+            guard let candidate = URL(string: trimmed),
+                  ["http", "https"].contains(candidate.scheme?.lowercased() ?? ""),
+                  candidate.host != nil else { return nil }
+            url = candidate
+        } else if trimmed.contains(" ") || !trimmed.contains(".") {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = "www.google.com"
+            components.path = "/search"
+            components.queryItems = [URLQueryItem(name: "q", value: trimmed)]
+            guard let searchURL = components.url else { return nil }
+            url = searchURL
+        } else {
+            guard let candidate = URL(string: "https://\(trimmed)"),
+                  candidate.host != nil else { return nil }
+            url = candidate
+        }
+
         address = url.absoluteString
         return url
     }

@@ -22,12 +22,15 @@ struct BrowserScreen: View {
             .background(Color(uiColor: .systemBackground))
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $browser.showSettings) { BrowserSettingsView().environmentObject(browser) }
-            .sheet(isPresented: $browser.showBookmarks) { RecordsListView(title: "Bookmarks", records: browser.bookmarks) }
-            .sheet(isPresented: $browser.showHistory) { RecordsListView(title: "History", records: browser.history) }
+            .sheet(isPresented: $browser.showBookmarks) { RecordsListView(title: "Bookmarks", records: browser.bookmarks) { openRecord($0) } }
+            .sheet(isPresented: $browser.showHistory) { RecordsListView(title: "History", records: browser.history) { openRecord($0) } }
             .sheet(isPresented: $browser.showDownloads) { DownloadsView().environmentObject(browser) }
             .onAppear {
                 addressInput = browser.address
                 requestedURL = URL(string: browser.address)
+            }
+            .onChange(of: browser.address) { _, newValue in
+                addressInput = newValue
             }
         }
     }
@@ -88,6 +91,12 @@ struct BrowserScreen: View {
         .background(.ultraThinMaterial)
     }
 
+    private func openRecord(_ record: BrowserRecord) {
+        browser.address = record.url.absoluteString
+        requestedURL = record.url
+        addressInput = record.url.absoluteString
+    }
+
     private func loadAddress() {
         guard let url = browser.navigate(to: addressInput) else { return }
         requestedURL = url
@@ -96,18 +105,34 @@ struct BrowserScreen: View {
 }
 
 struct RecordsListView: View {
+    @Environment(\.dismiss) private var dismiss
     let title: String
     let records: [BrowserRecord]
+    let onSelect: (BrowserRecord) -> Void
+
     var body: some View {
         NavigationStack {
             List(records) { record in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(record.title).font(.headline).lineLimit(1)
-                    Text(record.url.absoluteString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Button {
+                    onSelect(record)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(record.title).font(.headline).lineLimit(1)
+                        Text(record.url.absoluteString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }
