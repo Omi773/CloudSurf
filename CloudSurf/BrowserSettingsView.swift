@@ -25,8 +25,22 @@ struct BrowserSettingsView: View {
                     permissionPicker("Microphone", selection: $browser.microphonePermission)
                     permissionPicker("Camera", selection: $browser.cameraPermission)
                     permissionPicker("Location", selection: $browser.locationPermission)
-                    Text("Location access is still governed by iOS and WebKit. This preference is saved but is not yet a per-site location enforcement layer.")
+                    Text("Camera and microphone settings above are default choices. Site-specific overrides are available below. Location is an informational preference on this iOS deployment; WebKit does not expose the required public per-origin geolocation delegate here.")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                if let host = browser.currentURL?.host {
+                    Section("Permissions for \(host)") {
+                        permissionPicker("Microphone", selection: Binding(
+                            get: { browser.permission(for: host, kind: "microphone", fallback: browser.microphonePermission) },
+                            set: { browser.setPermission($0, for: host, kind: "microphone") }
+                        ))
+                        permissionPicker("Camera", selection: Binding(
+                            get: { browser.permission(for: host, kind: "camera", fallback: browser.cameraPermission) },
+                            set: { browser.setPermission($0, for: host, kind: "camera") }
+                        ))
+                        Text("These overrides apply to this hostname and are enforced when the website requests camera or microphone access.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Google Drive") {
                     HStack {
@@ -69,8 +83,13 @@ struct BrowserSettingsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Section("Compatibility") {
-                    Text("Safari app extensions cannot be installed directly inside WKWebView. CloudSurf will need its own compatible in-app extension system.")
+                Section("Extensions") {
+                    NavigationLink {
+                        BrowserExtensionsView().environmentObject(browser)
+                    } label: {
+                        Label("User Scripts", systemImage: "puzzlepiece")
+                    }
+                    Text("CloudSurf supports domain-scoped JavaScript user scripts. Safari Web Extension packages are not installable inside WKWebView.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("CloudSurf") {
