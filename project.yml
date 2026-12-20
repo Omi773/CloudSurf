@@ -21,8 +21,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omi773.CloudSurf
+        GENERATE_INFOPLIST_FILE: NO
     info:
       path: CloudSurf/Info.plist
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: NO
