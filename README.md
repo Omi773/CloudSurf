@@ -11,8 +11,9 @@ CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, 
 - Google OAuth sign-in foundation, Keychain refresh-token storage, Drive folder browsing and resumable uploads.
 - Browser download interception with a choice of Google Drive or the app's Documents folder.
 - Download status reporting for preparation, upload, completion and failures.
-- Built-in starter rules for common advertising and tracking domains.
-- Camera and microphone permission mediation using the browser's selected Ask / Allow / Block choices.
+- Built-in starter blocking rules plus an optional AdGuard-compatible subscription importer for basic network host rules.
+- Camera and microphone permission mediation with global defaults and per-host Ask / Allow / Block overrides.
+- Domain-scoped JavaScript user scripts with enable/disable and delete controls.
 
 ## Google Drive setup
 
@@ -43,11 +44,11 @@ Installing on a physical iPhone requires signing with an appropriate Apple signi
 
 ## Current limitations
 
-- The built-in content blocker is a small starter ruleset, **not the full AdGuard filter ecosystem** or a subscription-list parser.
-- Safari app extensions cannot be installed directly inside a third-party `WKWebView`. CloudSurf would need its own compatible in-app extension system instead.
-- iOS/WebKit controls geolocation permission prompts; the current location preference is saved but is not yet a per-site geolocation enforcement layer.
-- A complete in-app extension manager is not implemented yet.
-- Google Drive upload requires a working OAuth configuration and network access. Drive downloads use a temporary app-managed file while the upload runs; successful uploads are removed from that temporary location.
+- AdGuard subscriptions currently import a **basic subset** of network rules such as `||ads.example.com^`, including common resource-type options. Cosmetic rules, exception rules, scriptlets, regex rules and the complete AdGuard syntax are not supported. The built-in starter rules remain active as well.
+- Safari Web Extension packages cannot be installed inside a third-party `WKWebView`. CloudSurf instead provides a lightweight domain-scoped user-script manager. Scripts execute in the top-level page only and are not compatible with Safari extension packages or Safari extension APIs.
+- Camera and microphone permission decisions support per-host overrides. The saved Location preference is informational only: this iOS 17 deployment does not provide the public per-origin geolocation delegate needed to enforce it inside WebKit.
+- Google Drive upload requires a working OAuth configuration, an internet connection and the required Google Drive API consent. WebKit's download delegate requires a local file URL, so Drive downloads are staged in a non-backed-up app support queue while uploading or awaiting retry. Successfully uploaded files are deleted from that queue. CloudSurf cannot stream a WKDownload directly into Drive without local staging.
+- GitHub Actions produces an unsigned IPA. A signing identity and provisioning profile are still required for an installable signed build.
 
 ## Requirements
 
@@ -58,4 +59,4 @@ Installing on a physical iPhone requires signing with an appropriate Apple signi
 
 ## Privacy
 
-Google OAuth refresh tokens are stored in the iOS Keychain. Downloads configured for Google Drive are staged temporarily during transfer and removed after a successful upload. Local downloads are saved in CloudSurf's Documents directory and exposed through the Files app.
+Google OAuth refresh tokens are stored in the iOS Keychain. Downloads configured for Google Drive are staged in a non-backed-up app support queue until upload succeeds, then removed. Local downloads are saved in CloudSurf's Documents directory and exposed through the Files app.
