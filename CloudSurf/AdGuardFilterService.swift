@@ -16,6 +16,9 @@ final class AdGuardFilterService: ObservableObject {
 
     private init() {
         subscriptionURL = UserDefaults.standard.string(forKey: "cloudsurf.adguard.subscriptionURL") ?? ""
+        if !subscriptionURL.isEmpty {
+            Task { await refresh() }
+        }
     }
 
     func updateSubscription(_ rawValue: String) async {
@@ -102,10 +105,10 @@ final class AdGuardFilterService: ObservableObject {
                   !domain.hasPrefix("."),
                   !domain.hasSuffix("."),
                   !domain.contains(".."),
-                  !seen.contains(domain),
+                  !seen.contains(line),
                   body.dropFirst(domain.count).first == "^" else { continue }
 
-            seen.insert(domain)
+            seen.insert(line)
             let options = body.split(separator: "$", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
             var selectedTypes: [String] = []
             for option in options.split(separator: ",") {
