@@ -3,6 +3,7 @@ import WebKit
 
 struct BrowserWebView: UIViewRepresentable {
     @EnvironmentObject private var browser: BrowserStore
+    @ObservedObject private var adGuard = AdGuardFilterService.shared
     @Binding var requestedURL: URL?
     let fallbackURL: URL?
     let tabID: UUID
@@ -57,6 +58,8 @@ struct BrowserWebView: UIViewRepresentable {
         private var lastDarkMode: Bool?
         private var contentBlockingState: Bool?
         private var contentRuleList: WKContentRuleList?
+        private var adGuardRuleList: WKContentRuleList?
+        private var adGuardRevision = -1
         private var userScriptSignature: String?
         private var downloadIDs: [ObjectIdentifier: UUID] = [:]
         private var downloadLocations: [ObjectIdentifier: URL] = [:]
@@ -64,14 +67,25 @@ struct BrowserWebView: UIViewRepresentable {
         init(browser: BrowserStore, tabID: UUID) { self.browser = browser; self.tabID = tabID }
 
         func updateContentBlocking(_ webView: WKWebView) {
-            guard contentBlockingState != browser.adBlockingEnabled else { return }
+            let filterService = AdGuardFilterService.shared
+            guard contentBlockingState != browser.adBlockingEnabled ||
+                    adGuardRevision != filterService.revision else { return }
             contentBlockingState = browser.adBlockingEnabled
+            adGuardRevision = filterService.revision
             let controller = webView.configuration.userContentController
             if let contentRuleList {
                 controller.remove(contentRuleList)
                 self.contentRuleList = nil
             }
+            if let adGuardRuleList {
+                controller.remove(adGuardRuleList)
+                self.adGuardRuleList = nil
+            }
             guard browser.adBlockingEnabled else { return }
+            if let list = filterService.ruleList {
+                adGuardRuleList = list
+                controller.add(list)
+            }
 
             let rules = """
             [
