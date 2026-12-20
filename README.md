@@ -1,30 +1,52 @@
 # CloudSurf
 
-A native iOS browser focused on privacy and cloud-first downloads.
+CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, with a cloud-first download workflow.
 
-## Product direction
+## Implemented
 
-- Native SwiftUI interface powered by Apple's WebKit browser engine.
-- Google Drive as a first-class download destination, with manual folder selection.
-- Optional local downloads to On My iPhone.
-- AdGuard-compatible content filtering.
-- Website dark mode, page zoom and desktop-site mode.
-- Per-site microphone, camera and location permission controls.
-- Browsing history, bookmarks and tab management.
+- Address and web search navigation with back, forward, reload and swipe navigation.
+- Persistent browsing history and bookmarks; saved entries can be reopened.
+- Persistent appearance, website dark-mode, page zoom and desktop-site preferences.
+- Google OAuth sign-in foundation, Keychain refresh-token storage, Drive folder browsing and resumable uploads.
+- Browser download interception with a choice of Google Drive or the app's Documents folder.
+- Download status reporting for preparation, upload, completion and failures.
+- Built-in starter rules for common advertising and tracking domains.
+- Camera and microphone permission mediation using the browser's selected Ask / Allow / Block choices.
 
-## Current implementation
+## Google Drive setup
 
-The initial project foundation includes XcodeGen project configuration, a SwiftUI application entry point, WKWebView navigation and browser state, address/search controls, persistent history and bookmarks, appearance and privacy settings, and an initial downloads screen.
+Google Drive sign-in will not work until an OAuth client is configured.
 
-Some settings are UI foundations and are not yet connected to their underlying services. Google OAuth and Drive uploads, content-filter rules, website permission mediation, tab persistence and actual download transfer handling remain planned implementation work.
+1. In Google Cloud Console, create a project and enable the Google Drive API.
+2. Configure the OAuth consent screen and create an **iOS OAuth client ID** for bundle identifier `com.omi773.CloudSurf`.
+3. Add these repository Actions secrets in **Settings → Secrets and variables → Actions**:
+   - `GOOGLE_OAUTH_CLIENT_ID`: the complete iOS client ID ending in `.apps.googleusercontent.com`.
+   - `GOOGLE_OAUTH_REVERSED_CLIENT_ID`: the reversed scheme supplied by Google, normally beginning with `com.googleusercontent.apps.`.
+4. Run the **iOS Build** workflow again. The workflow passes the secrets to Xcode as build settings; the secrets are not committed to the repository.
+
+Google may require OAuth consent-screen testing or verification for the requested Drive scope. Use test users while the app is in testing.
 
 ## Build
 
-Install Xcode and XcodeGen, then run:
+The GitHub Actions workflow uses a macOS runner, Xcode and XcodeGen to compile an **unsigned iOS Simulator build**:
 
-    brew install xcodegen
-    xcodegen generate
-    xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```sh
+brew install xcodegen
+xcodegen generate
+xcodebuild -project CloudSurf.xcodeproj -scheme CloudSurf \
+  -destination 'generic/platform=iOS Simulator' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+A simulator build is not an installable iPhone IPA. Installing on a physical iPhone requires an appropriate Apple signing identity and provisioning profile. Do not commit certificates, private keys or provisioning profiles; use encrypted GitHub Actions secrets for any future signed-device workflow.
+
+## Current limitations
+
+- The built-in content blocker is a small starter ruleset, **not the full AdGuard filter ecosystem** or a subscription-list parser.
+- Safari app extensions cannot be installed directly inside a third-party `WKWebView`. CloudSurf would need its own compatible in-app extension system instead.
+- iOS/WebKit controls geolocation permission prompts; the current location preference is not yet a per-site geolocation enforcement layer.
+- Multi-tab browsing and a complete extension manager are not implemented yet.
+- Google Drive upload requires a working OAuth configuration and network access. Drive downloads use a temporary app-managed file while the upload runs; successful uploads are removed from that temporary location.
 
 ## Requirements
 
@@ -35,4 +57,4 @@ Install Xcode and XcodeGen, then run:
 
 ## Privacy
 
-CloudSurf should request camera, microphone and location access only when a website requests the corresponding capability and the user permits it. Google Drive access will use OAuth and the minimum required Drive scopes. Never commit OAuth client secrets, signing certificates or private keys.
+Google OAuth refresh tokens are stored in the iOS Keychain. Downloads configured for Google Drive are staged temporarily during transfer and removed after a successful upload. Local downloads are saved in CloudSurf's Documents directory and exposed through the Files app.
