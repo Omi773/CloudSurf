@@ -27,7 +27,7 @@ struct BrowserTab: Codable, Identifiable, Equatable {
     var canGoForward = false
 }
 
-struct DownloadRecord: Identifiable, Equatable {
+struct DownloadRecord: Codable, Identifiable, Equatable {
     let id: UUID
     var fileName: String
     var status: String
@@ -69,7 +69,7 @@ final class BrowserStore: ObservableObject {
     @Published var locationPermission: SitePermission = .ask { didSet { defaults.set(locationPermission.rawValue, forKey: "cloudsurf.locationPermission") } }
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
-    @Published var downloads: [DownloadRecord] = []
+    @Published var downloads: [DownloadRecord] = [] { didSet { if let data = try? JSONEncoder().encode(downloads) { defaults.set(data, forKey: "cloudsurf.downloads") } } }
     @Published var tabs: [BrowserTab] = [] { didSet { if let data = try? JSONEncoder().encode(tabs) { defaults.set(data, forKey: "cloudsurf.tabs") } } }
     @Published var activeTabID = UUID() { didSet { defaults.set(activeTabID.uuidString, forKey: "cloudsurf.activeTabID") } }
 
@@ -112,6 +112,10 @@ final class BrowserStore: ObservableObject {
         if let data = defaults.data(forKey: "cloudsurf.history"),
            let records = try? JSONDecoder().decode([BrowserRecord].self, from: data) {
             history = records
+        }
+        if let data = defaults.data(forKey: "cloudsurf.downloads"),
+           let records = try? JSONDecoder().decode([DownloadRecord].self, from: data) {
+            downloads = records
         }
     }
 
