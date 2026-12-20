@@ -26,3 +26,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omi773.CloudSurf
         INFOPLIST_KEY_CFBundleName: CloudSurf
+    info:
+      properties:
+        GoogleOAuthClientID: ""
+        CFBundleURLTypes:
+          - CFBundleURLName: Google OAuth
+            CFBundleURLSchemes:
+              - $(GOOGLE_OAUTH_REVERSED_CLIENT_ID)
