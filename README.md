@@ -1,12 +1,26 @@
 # CloudSurf
 
-![CloudSurf dark app icon](https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Omi773/CloudSurf/main/CloudSurf/Assets.xcassets/AppIcon.appiconset/CloudSurf-Dark.svg" alt="CloudSurf app icon" width="128" />
+</p>
 
 CloudSurf is a native iOS browser built with SwiftUI and Apple's WebKit engine, with a cloud-first download workflow.
 
 ## App icon
 
 CloudSurf uses the supplied hand-sketched compass artwork. iOS automatically displays the light icon in Light Appearance and the dark icon in Dark Appearance from the AppIcon asset's luminosity variants.
+
+
+## Details
+
+| | |
+|---|---|
+| Platform | iOS 17+ |
+| Framework | SwiftUI + WebKit |
+| Bundle ID | `com.omi773.CloudSurf` |
+| Current release | `0.1.0` (first release target) |
+| Distribution | GitHub Actions — unsigned IPA |
+| License | See [LICENSE](LICENSE) |
 
 ## Implemented
 
